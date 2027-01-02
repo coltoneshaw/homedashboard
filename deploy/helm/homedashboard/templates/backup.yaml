@@ -40,6 +40,8 @@ spec:
                 - /bin/sh
                 - -ec
                 - |
+                  # Dumps readable by this user alone.
+                  umask 077
                   f="/backup/{{ include "hd.name" . }}-$(date -u +%Y%m%dT%H%M%SZ).dump"
                   pg_dump -Fc -d "$DATABASE_URL" -f "$f.part"
                   mv "$f.part" "$f"

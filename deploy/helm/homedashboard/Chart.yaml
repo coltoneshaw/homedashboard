@@ -3,6 +3,9 @@ name: homedashboard
 description: The family dashboard on Kubernetes, with its database in a CloudNativePG cluster.
 type: application
 version: 0.1.0
+# The release the chart was made with. The release workflow sets it, with
+# version, at each release.
+appVersion: v0.24.0
 kubeVersion: ">=1.30.0-0"
 home: https://github.com/coltoneshaw/homedashboard
 sources:

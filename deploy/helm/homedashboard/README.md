@@ -61,6 +61,8 @@ An `inCluster` entry names the pod port, never the Service port: a rule on the S
 
 Change the values and run `helm upgrade homedashboard deploy/helm/homedashboard -n homedashboard -f my-values.yaml`. A new release is a new `image.tag` and `image.digest`. The app migrates the database before it starts.
 
+A changed Secret does not restart the pod, since the chart never holds secret values. Restart it after changing one: `kubectl -n homedashboard rollout restart deploy/homedashboard`.
+
 ## Uninstall
 
 `helm uninstall homedashboard -n homedashboard` keeps the database cluster, its volumes and its `homedashboard-db-app` Secret (the `helm.sh/resource-policy: keep` annotation). A later `helm install` with the same release name and namespace takes them back.
@@ -71,5 +73,7 @@ To really remove the database, and every row in it:
 kubectl -n homedashboard delete cluster.postgresql.cnpg.io homedashboard-db
 kubectl -n homedashboard get pvc
 ```
+
+Deleting the namespace deletes the database and the backup claim too.
 
 Deleting the cluster deletes its volumes. Whether the data on disk goes too is the storage class's reclaim policy.
