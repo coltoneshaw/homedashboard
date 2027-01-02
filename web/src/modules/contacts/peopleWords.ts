@@ -74,6 +74,26 @@ export function nextLine(next: PeopleNextDate): string {
     .join(' · ');
 }
 
+/**
+The strong line on a card: "Birthday in 3 days, turns 77", "Birthday tomorrow", "Today".
+*/
+export function glanceWords(next: PeopleNextDate): string {
+  const kind = kindWords(next);
+  let when = `${kind} in ${String(next.daysAway)} days`;
+  if (next.daysAway === 0) when = 'Today';
+  else if (next.daysAway === 1) when = `${kind} tomorrow`;
+  const age = ageWords(next.kind, next.years)?.toLowerCase();
+  return age === undefined ? when : `${when}, ${age}`;
+}
+
+/**
+The small date under the strong line: "Jan 3".
+*/
+export function dateWords(next: PeopleNextDate): string {
+  const [, month = '1', day = '1'] = next.date.split('-', 3);
+  return dayWords({ month: Number(month), day: Number(day) });
+}
+
 const isLeap = (year: number) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 
 /**

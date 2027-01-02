@@ -36,16 +36,17 @@ describe('PeoplePage', () => {
   it('shows each person with the next date in words', async () => {
     show([sam, rose]);
     expect(await screen.findByText('Grandma Rose')).toBeInTheDocument();
-    expect(screen.getByText('Tomorrow')).toBeInTheDocument();
-    expect(screen.getByText('Birthday · Jan 3 · Turns 77')).toBeInTheDocument();
+    expect(screen.getByText('Birthday tomorrow, turns 77')).toBeInTheDocument();
+    expect(screen.getByText('Jan 3')).toBeInTheDocument();
     expect(screen.getByText('Today')).toBeInTheDocument();
-    expect(screen.getByText('Birthday · Jan 2')).toBeInTheDocument();
+    expect(screen.getByText('Jan 2')).toBeInTheDocument();
     expect(screen.getByText('Parents')).toBeInTheDocument();
   });
 
   it('says so when no one is there yet', async () => {
     show([]);
-    expect(await screen.findByText(/No one yet/)).toBeInTheDocument();
+    expect(await screen.findByText('No people yet')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Add person' })).toHaveLength(2);
   });
 
   it('opens a person with every date and how far off it is', async () => {

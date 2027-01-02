@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { peopleDate, peopleNextDate } from '@/test/wireFixtures';
-import { ageWords, awayWords, comingOf, dayWords, nextLine } from './peopleWords';
+import {
+  ageWords,
+  awayWords,
+  comingOf,
+  dateWords,
+  dayWords,
+  glanceWords,
+  nextLine,
+} from './peopleWords';
 
 describe('peopleWords', () => {
   it.each([
@@ -29,6 +37,20 @@ describe('peopleWords', () => {
         peopleNextDate({ kind: 'other', label: 'Moved house', date: '2027-08-15', daysAway: 9 }),
       ),
     ).toBe('Moved house · Aug 15');
+  });
+
+  it.each([
+    [{ daysAway: 3, years: 77 }, 'Birthday in 3 days, turns 77'],
+    [{ daysAway: 1 }, 'Birthday tomorrow'],
+    [{ daysAway: 0 }, 'Today'],
+    [{ daysAway: 0, years: 5 }, 'Today, turns 5'],
+    [{ kind: 'anniversary', daysAway: 9, years: 15 }, 'Anniversary in 9 days, 15 years'],
+  ] as const)('writes the strong line for %j as %s', (over, words) => {
+    expect(glanceWords(peopleNextDate(over))).toBe(words);
+  });
+
+  it('writes the small date', () => {
+    expect(dateWords(peopleNextDate({ date: '2027-01-03' }))).toBe('Jan 3');
   });
 
   it('writes a long day with its year only when known', () => {
