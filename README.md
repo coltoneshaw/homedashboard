@@ -124,11 +124,14 @@ homedashboard device add <name> [--kind wall|browser]   add a screen and print i
 homedashboard parent add <name> [--pin 1234]            add a parent (asks for the PIN when not given)
 homedashboard pin reset <name> [--pin 1234]             give someone a new PIN and clear their lockouts
 homedashboard away off                                  turn away mode off, when no parent can do it on a phone or at the wall
+homedashboard seal check                                open every sealed row with INTEGRATIONS_SEAL_KEY and print counts
 
 homedashboard-migrate up | down | down-to N | status
 ```
 
 The second group talks straight to the database (`DATABASE_URL`) and needs no running server. They exist because the runtime image has no shell, and because an empty database has nobody to sign in as. `seed` refuses a database that already has people unless `--reset`, which rolls every migration down and up first. A reset names the database it empties: `--database` must equal the connected database's own name, exactly, or it refuses before touching anything and says which database it is on, how many people it holds and the command that would empty it.
+
+`seal check` proves a restored copy opens with the seal key kept beside it. It reads every sealed row (typed keys, connected accounts, phones) with `INTEGRATIONS_SEAL_KEY` and prints one line per table, such as `integration_accounts: 2 opened, 0 failed`. It exits non-zero when the key is missing or any row fails. It only reads, calls nothing outside the database, starts no server and no job, and never prints a value or the key. Point `DATABASE_URL` at the restored copy, not at the household's database.
 
 ## Configuration
 
@@ -637,7 +640,7 @@ So one copy needs at most pool + 2 + 16 + one for each screen guessing a PIN at 
 ## Layout
 
 ```
-cmd/homedashboard/            serve | healthcheck | version | seed | device add | parent add | pin reset | away off
+cmd/homedashboard/            serve | healthcheck | version | seed | device add | parent add | pin reset | away off | seal check
 cmd/homedashboard-migrate/    up | down | down-to N | status
 internal/config/        environment parsing, the complete list of settings
 internal/app/           wires config, store, the modules, the HTTP server and the workers; the host commands
