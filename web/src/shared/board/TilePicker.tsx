@@ -519,7 +519,9 @@ export function TilePicker({
   const groups = modules
     .map((module) => ({
       module,
-      widgets: (module.widgets ?? []).filter((widget) => isOffered(widget)),
+      widgets: (module.widgets ?? []).filter(
+        (widget) => !widget.isPlacedByModule && isOffered(widget),
+      ),
       ready: readyOf(module),
     }))
     .filter((group) => group.widgets.length > 0 || group.ready.length > 0)

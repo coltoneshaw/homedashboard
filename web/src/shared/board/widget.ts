@@ -196,6 +196,11 @@ interface WidgetSpecBase<Settings> {
   */
   isRepeatable?: boolean;
   /**
+  A module places it itself, with settings only it knows (a project's Coming
+  tile): it is left out of the gallery. A board that has it still draws it.
+  */
+  isPlacedByModule?: boolean;
+  /**
   What it is drawn with in the gallery a parent adds tiles from, for a
   widget that starts empty: a note with words on it. Left out, it is drawn
   as it would be added.
@@ -342,6 +347,7 @@ export interface Widget {
   sizes: readonly [TileSize, ...TileSize[]];
   lastSizes?: readonly TileSize[];
   isRepeatable: boolean;
+  isPlacedByModule: boolean;
   /**
   Its tiles are named by what they show (`useChoices`), not by the widget.
   */
@@ -444,6 +450,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     sizes: spec.sizes,
     ...(spec.lastSizes && { lastSizes: spec.lastSizes }),
     isRepeatable: spec.isRepeatable ?? false,
+    isPlacedByModule: spec.isPlacedByModule ?? false,
     hasChoices: spec.useChoices !== undefined,
     ...(spec.make && { make: spec.make }),
     ...(spec.emptyState && { emptyState: spec.emptyState }),

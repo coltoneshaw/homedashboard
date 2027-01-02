@@ -289,6 +289,7 @@ import type {
   Weather,
   Project,
   ProjectChanged,
+  ProjectGuest,
   ProjectList,
   ProjectListAway,
   ProjectTemplate,
@@ -2948,6 +2949,13 @@ export function project(overrides: Partial<Project> = {}): Project {
     isForEveryone: true,
     ...overrides,
   };
+}
+
+/**
+A contact coming to a project.
+*/
+export function projectGuest(overrides: Partial<ProjectGuest> = {}): ProjectGuest {
+  return { contactId: 11, name: 'Grandma Rose', ...overrides };
 }
 
 /**

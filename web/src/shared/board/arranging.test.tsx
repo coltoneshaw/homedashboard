@@ -41,7 +41,32 @@ const pet = defineWidget({
   ),
 });
 
-const sample = defineModule({ id: 'test', name: 'Test', widgets: [clock, pet] });
+const spare = defineWidget({
+  id: 'test.spare',
+  name: 'A spare',
+  sizes: ['1x1'],
+  parse: noSettings,
+  Component: () => (
+    <WidgetTile label="Spare">
+      <Text>Spare</Text>
+    </WidgetTile>
+  ),
+});
+
+const placed = defineWidget({
+  id: 'test.placed',
+  name: 'A placed one',
+  sizes: ['1x1'],
+  isPlacedByModule: true,
+  parse: noSettings,
+  Component: () => (
+    <WidgetTile label="Placed">
+      <Text>Placed</Text>
+    </WidgetTile>
+  ),
+});
+
+const sample = defineModule({ id: 'test', name: 'Test', widgets: [clock, pet, spare, placed] });
 
 const tiles: readonly Placement[] = [
   { id: 'test.clock', widget: 'test.clock', size: '1x1' },
@@ -244,6 +269,13 @@ describe('Arranging a board', () => {
     await arrange();
     await userEvent.click(press('Clock'));
     expect(screen.queryByRole('button', { name: 'Move here' })).toBeNull();
+  });
+
+  it('leaves a tile a module places itself out of Add a tile', async () => {
+    await arrange();
+    await userEvent.click(press('Add a tile'));
+    expect(await screen.findByText('A spare')).toBeVisible();
+    expect(screen.queryByText('A placed one')).toBeNull();
   });
 
   it('opens the schedule only from More', async () => {

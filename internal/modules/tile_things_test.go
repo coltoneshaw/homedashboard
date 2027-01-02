@@ -22,6 +22,7 @@ var namesNothingHidden = map[string]string{
 	"house.vacuum":     "its number only counts the vacuums GET /house sends, which leaves out each one the reader may not see",
 	"basics.note":      "its words are typed on the tile and name nothing",
 	"basics.countdown": "its day and words are typed on the tile and name nothing",
+	"projects.coming":  "its board key is the page the reader already opens, and GET /projects leaves out each guest the reader may not see",
 	"money.accounts":   "its shown refs only filter the accounts, and GET /money/accounts leaves out each one the reader may not see",
 }
 

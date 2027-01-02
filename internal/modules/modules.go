@@ -403,6 +403,7 @@ func New(deps home.Deps) *Registry {
 		{
 			ID: "projects", Name: "Projects", About: "A day to get ready for, such as hosting, a move or a trip: a board and a list made together.",
 			Services: []any{projects.New(deps.For("projects"))},
+			Widgets:  open("projects.coming"),
 		},
 		{
 			ID: "house", Name: "House", About: "Lights, doors and the rest of the house.",
