@@ -1046,7 +1046,7 @@ func (k ListsKit) RenameTx(ctx context.Context, tx store.Tx, id int64, from, to 
 	if !auth.From(ctx).Parent() {
 		return false, NeedsParent()
 	}
-	if err := k.heldTx(ctx, tx, id, "rename list"); err != nil {
+	if _, err := k.heldTx(ctx, tx, id, "rename list"); err != nil {
 		return false, err
 	}
 	name := PlainTextMax(to, 60)
@@ -1063,26 +1063,51 @@ func (k ListsKit) RenameTx(ctx context.Context, tx store.Tx, id int64, from, to 
 // heldTx locks a list of a kind the request's module manages, for a
 // module's own write: errNoList when it is not there or its kind is off,
 // ErrNotYours when its kind is not managed or not this module's.
-func (k ListsKit) heldTx(ctx context.Context, tx store.Tx, id int64, what string) error {
+func (k ListsKit) heldTx(ctx context.Context, tx store.Tx, id int64, what string) (store.List, error) {
 	l, err := store.ListLockTx(ctx, tx, id)
 	if errors.Is(err, store.ErrNotFound) {
-		return errNoList
+		return store.List{}, errNoList
 	}
 	if err != nil {
-		return fmt.Errorf("kit: list %d: %w", id, err)
+		return store.List{}, fmt.Errorf("kit: list %d: %w", id, err)
 	}
 	kind, ok, err := k.kind(ctx, l.Kind)
 	if err != nil {
-		return err
+		return store.List{}, err
 	}
 	if !ok {
-		return errNoList
+		return store.List{}, errNoList
 	}
 	if !kind.ModuleManaged {
-		return fmt.Errorf("kit: %s %d: kind %s is not module managed: %w", what, id, kind.Key, ErrNotYours)
+		return store.List{}, fmt.Errorf("kit: %s %d: kind %s is not module managed: %w", what, id, kind.Key, ErrNotYours)
 	}
 	if err := ownKind(ctx, what, &kind); err != nil {
+		return store.List{}, err
+	}
+	return l, nil
+}
+
+// RemoveTx deletes a list and its rows for good, inside the calling
+// module's own transaction. It is the one place a list is ever deleted, for
+// a module whose thing goes and must leave nothing of itself behind (a
+// contact removed takes its gift ideas). It is a parent's, only the write of
+// the module that declared the kind reaches it (the rule of ArchiveTx), and
+// only for a list held under that module's own thing. No route deletes a
+// list. It publishes nothing: the write's operation tells, with ListsTopic.
+func (k ListsKit) RemoveTx(ctx context.Context, tx store.Tx, id int64) error {
+	if !auth.From(ctx).Parent() {
+		return NeedsParent()
+	}
+	l, err := k.heldTx(ctx, tx, id, "remove list")
+	if err != nil {
 		return err
+	}
+	module, _, _ := strings.Cut(l.Under, ".")
+	if w, ok := ctx.Value(logLinesKey{}).(*logLines); !ok || l.Under == "" || module != w.module {
+		return fmt.Errorf("kit: remove list %d: not held under the module's own thing: %w", id, ErrNotYours)
+	}
+	if err := store.ListDeleteTx(ctx, tx, id); err != nil {
+		return fmt.Errorf("kit: remove list %d: %w", id, err)
 	}
 	return nil
 }
@@ -1099,7 +1124,7 @@ func (k ListsKit) ShiftDaysTx(ctx context.Context, tx store.Tx, id int64, days i
 	if !auth.From(ctx).Parent() {
 		return 0, NeedsParent()
 	}
-	if err := k.heldTx(ctx, tx, id, "move list days"); err != nil {
+	if _, err := k.heldTx(ctx, tx, id, "move list days"); err != nil {
 		return 0, err
 	}
 	if days == 0 {

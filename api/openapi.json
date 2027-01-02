@@ -11851,6 +11851,10 @@
           "details": {
             "$ref": "#/components/schemas/PeopleDetails"
           },
+          "giftListId": {
+            "format": "int64",
+            "type": "integer"
+          },
           "group": {
             "enum": [
               "family",
@@ -12198,6 +12202,20 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "PeopleGiftInput": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
         "type": "object"
       },
       "PeopleNextDate": {
@@ -18358,7 +18376,7 @@
     },
     "/contacts/{id}": {
       "delete": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. The gift list goes with it, rows and all.",
         "operationId": "remove-people-contact",
         "parameters": [
           {
@@ -18400,7 +18418,7 @@
             "serviceToken": []
           }
         ],
-        "summary": "Remove a contact and its dates",
+        "summary": "Remove a contact, its dates and its gift ideas",
         "tags": [
           "People"
         ],
@@ -18409,7 +18427,8 @@
         "x-topics": [
           "contacts",
           "calendar",
-          "today"
+          "today",
+          "lists"
         ]
       },
       "get": {
@@ -18684,6 +18703,77 @@
         "x-module": "contacts",
         "x-topics": [
           "contacts"
+        ]
+      }
+    },
+    "/contacts/{id}/gifts": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. Makes the contact's gift list on the first idea and answers the contact with giftListId. Every other change to the ideas is through the list's own routes.",
+        "operationId": "add-people-contact-gift",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleGiftInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleContact"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add a gift idea for a contact",
+        "tags": [
+          "People"
+        ],
+        "x-event": "contacts.changed",
+        "x-module": "contacts",
+        "x-topics": [
+          "contacts",
+          "lists"
         ]
       }
     },

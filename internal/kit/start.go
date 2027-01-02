@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -50,6 +51,28 @@ func (k ListsKit) MakeAtStartTx(ctx context.Context, tx store.Tx, m *MakeList) (
 		return store.List{}, err
 	}
 	return k.makeIn(ctx, tx, &row, &kind, a, m.Rows)
+}
+
+// TickAtStartTx is for a module's seed that lays out a past: it ticks the
+// open row named name on list id, made by MakeAtStartTx in the same tx, as
+// got at at by person by. A row not there is store.ErrNotFound.
+func (k ListsKit) TickAtStartTx(ctx context.Context, tx store.Tx, id int64, name string, at time.Time, by int64) error {
+	if err := atStart(ctx, "ListsKit.TickAtStartTx"); err != nil {
+		return err
+	}
+	items, err := store.ListItemsAsAdded(ctx, tx, id)
+	if err != nil {
+		return fmt.Errorf("kit: tick at start: %w", err)
+	}
+	for i := range items {
+		if items[i].Name == name && items[i].TickedAt == nil {
+			if err := store.ListItemTick(ctx, tx, id, items[i].ID, at, by); err != nil {
+				return fmt.Errorf("kit: tick at start: %w", err)
+			}
+			return nil
+		}
+	}
+	return fmt.Errorf("kit: tick at start: no open row %q: %w", name, store.ErrNotFound)
 }
 
 // ShowAtStart is Show for module's seed or start: it writes who sees thing,

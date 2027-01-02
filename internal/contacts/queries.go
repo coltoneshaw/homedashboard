@@ -20,16 +20,17 @@ type contactRow struct {
 	asTheir       *string
 	likes         *string
 	allergies     *string
+	giftListID    *int64
 	dates         []dateRow
 }
 
 // contactColumns never names the private part: it is in contact_details,
 // read only by getDetails.
-const contactColumns = `id, name, who, is_parents_only, contact_group, related_to_id, as_their, likes, allergies`
+const contactColumns = `id, name, who, is_parents_only, contact_group, related_to_id, as_their, likes, allergies, gift_list_id`
 
 func scanContact(row store.Row) (contactRow, error) {
 	var c contactRow
-	err := row.Scan(&c.id, &c.name, &c.who, &c.isParentsOnly, &c.group, &c.relatedTo, &c.asTheir, &c.likes, &c.allergies)
+	err := row.Scan(&c.id, &c.name, &c.who, &c.isParentsOnly, &c.group, &c.relatedTo, &c.asTheir, &c.likes, &c.allergies, &c.giftListID)
 	return c, err
 }
 
@@ -232,4 +233,24 @@ func insertDates(ctx context.Context, tx store.Tx, id int64, dates []dateRow, at
 // deleteContact removes a contact and its dates, or is store.ErrNotFound.
 func deleteContact(ctx context.Context, q store.Querier, id int64) error {
 	return store.ExecOne(ctx, q, "remove a contact", `DELETE FROM contacts WHERE id = $1`, id)
+}
+
+// contactsAmong is the contacts of ids that are there, without their dates.
+func contactsAmong(ctx context.Context, q store.Querier, ids []int64) ([]contactRow, error) {
+	return store.QueryAll(ctx, q, "contacts among", scanContact,
+		`SELECT `+contactColumns+` FROM contacts WHERE id = ANY($1::bigint[]) ORDER BY id`, ids)
+}
+
+// setGiftList links a contact to its gift list, once: ErrNotFound when the
+// contact is gone or already has one.
+func setGiftList(ctx context.Context, tx store.Tx, id, listID int64) error {
+	return store.ExecOne(ctx, tx, "link a contact's gift list",
+		`UPDATE contacts SET gift_list_id = $2 WHERE id = $1 AND gift_list_id IS NULL`, id, listID)
+}
+
+// lockContact reads a contact and holds its row until the tx ends, so two
+// first ideas do not make two lists.
+func lockContact(ctx context.Context, tx store.Tx, id int64) (contactRow, error) {
+	return store.QueryOne(ctx, tx, "lock a contact", scanContact,
+		`SELECT `+contactColumns+` FROM contacts WHERE id = $1 FOR UPDATE`, id)
 }

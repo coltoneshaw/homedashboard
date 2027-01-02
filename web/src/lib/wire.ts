@@ -1154,6 +1154,12 @@ export interface PeopleContact {
    * parent is never sent such a contact.
    */
   isParentsOnly: boolean;
+  /**
+   * GiftListID is the contact's gift ideas, a list read at
+   * /lists/{id} by whoever may see the contact; left out until the
+   * first idea (POST /contacts/{id}/gifts).
+   */
+  giftListId?: number /* int64 */;
   dates: PeopleDate[];
   /**
    * Next is the soonest coming date, today counting; left out when the
@@ -1372,6 +1378,12 @@ export interface PeopleContactChange {
  */
 export interface PeopleDatesInput {
   dates: PeopleDateInput[];
+}
+/**
+ * PeopleGiftInput is one gift idea for a contact.
+ */
+export interface PeopleGiftInput {
+  name: string;
 }
 
 //////////

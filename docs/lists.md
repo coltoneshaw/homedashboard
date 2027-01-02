@@ -42,6 +42,10 @@ The holding module also answers, live, whether the reader sees the thing: `home.
 
 `HeldForParents(ctx, under)` says a write to a list under the thing is told to the parents alone; so does no holder or an error. Projects answer every project that is there, and false.
 
+`RemoveTx` deletes a held list, rows and all, inside the holding module's own write transaction, when the thing it is held under is removed: only a parent's write of the kind's own module, and only a list held under a thing of that module. A household list, another module's list and a project's list are refused. It is the one place a list is deleted; no route deletes one. A contact's gift list goes this way with its contact.
+
+A seed that lays out a past ticks a row it just made with `TickAtStartTx`, at a time it names; like `MakeAtStartTx` it refuses a request's context.
+
 A module reads its own lists' names with `NamesOf`, one query for many ids, only after its own sight check on what holds them. It answers only ids of a `ModuleManaged` kind of the module on the read stamp, a second stamp the platform puts on every request, reads included, from the module that registered the operation (the platform's own operations carry `platform`); no write gate reads it, and a job, a start or a context a module builds carries none, so `NamesOf` answers nothing there.
 
 ## Routes

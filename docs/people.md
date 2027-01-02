@@ -26,6 +26,18 @@ A parent may set how often they mean to call or see a contact, every 1 to 52 wee
 
 A day is never in the future and not more than five years back (422). Removing a contact removes its log. The record says "<name>: called", "<name>: saw" or "<name>: called, taken back" and no day; Admin's log is for parents only. No day, kind or rhythm is in an event, a notice, the list, the calendar, Today, or anything read aloud.
 
+## Gift ideas
+
+A contact may have one list of gift ideas, the list kind `contacts.gifts` (ticks, cap 100, nothing tidied away). It is a held list (`docs/lists.md`, "Held lists"): made under the thing `contacts.<id>`, `ModuleManaged` and `StaysHeld`, linked by `contacts.gift_list_id`. The contact carries it as `giftListId`.
+
+- `POST /contacts/{id}/gifts` (`{name}`) makes the list with the first idea, or adds to it after. A parent only: a parent signed in as a person or a token with the admin scope, as with every other contact write. It answers the contact (201) and tells `contacts` and `lists`.
+- The list is read and changed on the list routes: `GET /lists/{id}`, add, rename a row, tick, untick and remove a row. Rows say `doneOn` once ticked, so a gift given shows the day.
+- Whoever may see the contact reads the list (below). The holder asks the same `visible` as the contact itself, so a mark of `isParentsOnly` or `contacts.all` kept to parents hides it at once, and lifting either shows it again. To a reader it is hidden from, the read and every write answer 404.
+- Only parents change it (`WhoAdds` parents): a kid, the bare wall and a read or write token who may read it are refused every write.
+- Every write to it is told to the parents alone; the module never reads a rule, so it does not know who else may see.
+- It is never in `GET /lists`, a list tile or its picker, Today, who-sees or Talk.
+- Removing a contact removes its list and rows, in the same transaction (`kit.ListsKit.RemoveTx`, the one place a list is deleted), and the record says "Removed <name> with its gift ideas".
+
 ## Routes
 
 - `GET /contacts`: the contacts the reader may see, soonest next date first.

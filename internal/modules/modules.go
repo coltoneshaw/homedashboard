@@ -762,6 +762,8 @@ func (r *Registry) connect() {
 				src.MoneySeer = g.moneySeer(v)
 			}
 			if v, ok := svc.(home.HeldSeer); ok {
+				// One per module: the kit asks a thing's module, by its id.
+				claim("the held seer of "+m.ID, m.ID)
 				src.HeldSeers[m.ID] = g.heldSeer(v)
 			}
 			if v, ok := svc.(home.TileSeer); ok {

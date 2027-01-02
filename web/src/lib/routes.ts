@@ -177,6 +177,7 @@ import type {
   PeopleContactList,
   PeopleDatesInput,
   PeopleDetailsInput,
+  PeopleGiftInput,
   PeopleTouchInput,
   PersonDay,
   PersonDetail,
@@ -306,6 +307,7 @@ export interface Routes {
   'PATCH /contacts/{id}': { path: { id: number }; body: PeopleContactChange; response: PeopleContact };
   'PUT /contacts/{id}/dates': { path: { id: number }; body: PeopleDatesInput; response: PeopleContact };
   'PUT /contacts/{id}/details': { path: { id: number }; body: PeopleDetailsInput; response: PeopleContact };
+  'POST /contacts/{id}/gifts': { path: { id: number }; body: PeopleGiftInput; response: PeopleContact };
   'POST /contacts/{id}/touches': { path: { id: number }; body: PeopleTouchInput; response: PeopleContact };
   'DELETE /contacts/{id}/touches/{touchId}': { path: { id: number; touchId: number }; response: PeopleContact };
   'GET /devices': { response: DeviceList };
@@ -610,10 +612,11 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /chores/trips/{id}': ['chores', 'todos', 'calendar', 'people'],
   'PUT /chores/trips/{id}': ['chores', 'todos', 'calendar', 'people'],
   'POST /contacts': ['contacts', 'calendar', 'today'],
-  'DELETE /contacts/{id}': ['contacts', 'calendar', 'today'],
+  'DELETE /contacts/{id}': ['contacts', 'calendar', 'today', 'lists'],
   'PATCH /contacts/{id}': ['contacts', 'calendar', 'today'],
   'PUT /contacts/{id}/dates': ['contacts', 'calendar', 'today'],
   'PUT /contacts/{id}/details': ['contacts'],
+  'POST /contacts/{id}/gifts': ['contacts', 'lists'],
   'POST /contacts/{id}/touches': ['contacts'],
   'DELETE /contacts/{id}/touches/{touchId}': ['contacts'],
   'POST /devices': ['devices'],

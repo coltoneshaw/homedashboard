@@ -111,10 +111,11 @@ func (s *Service) Routes(api huma.API) {
 			"the one kept, in one save, and a field left out or empty is cleared. The values are never logged or told."),
 		kit.Tells(eventChanged, ID)), s.setDetails)
 	huma.Register(api, kit.Op("remove-people-contact", http.MethodDelete, "/contacts/{id}",
-		"Remove a contact and its dates", "People", auth.CapParent, kit.Status(http.StatusNoContent),
-		kit.Describe("Parents only."),
-		kit.Tells(eventRemoved, ID, "calendar", "today")), s.remove)
+		"Remove a contact, its dates and its gift ideas", "People", auth.CapParent, kit.Status(http.StatusNoContent),
+		kit.Describe("Parents only. The gift list goes with it, rows and all."),
+		kit.Tells(eventRemoved, ID, "calendar", "today", kit.ListsTopic)), s.remove)
 	s.touchRoutes(api)
+	s.giftRoutes(api)
 }
 
 type listOutput struct {
@@ -232,7 +233,7 @@ func (s *Service) get(ctx context.Context, in *kit.IDPath) (*contactOutput, erro
 func contactFor(c *contactRow, today dates.Date, names map[int64]string) wire.PeopleContact {
 	out := wire.PeopleContact{
 		ID: c.id, Name: c.name, Who: c.who, IsParentsOnly: c.isParentsOnly,
-		Group: c.group, AsTheir: c.asTheir, Likes: c.likes, Allergies: c.allergies,
+		Group: c.group, AsTheir: c.asTheir, Likes: c.likes, Allergies: c.allergies, GiftListID: c.giftListID,
 		Dates: make([]wire.PeopleDate, len(c.dates)),
 	}
 	if c.relatedTo != nil {
@@ -506,18 +507,30 @@ func (s *Service) setDetails(ctx context.Context, in *detailsInput) (*contactOut
 
 func (s *Service) remove(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
 	var name string
+	var gifts bool
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		c, err := getContact(ctx, tx, in.ID)
+		c, err := lockContact(ctx, tx, in.ID)
 		if err != nil {
 			return err
 		}
 		name = c.name
-		return deleteContact(ctx, tx, in.ID)
+		if err := deleteContact(ctx, tx, in.ID); err != nil {
+			return err
+		}
+		if c.giftListID == nil {
+			return nil
+		}
+		gifts = true
+		return kit.Lists(s.deps).RemoveTx(ctx, tx, *c.giftListID)
 	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("contacts: remove %d: %w", in.ID, err))
 	}
-	s.record(ctx, "remove", name, "Removed "+name)
+	title := "Removed " + name
+	if gifts {
+		title += " with its gift ideas"
+	}
+	s.record(ctx, "remove", name, title)
 	return nil, nil
 }
 
