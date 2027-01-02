@@ -248,9 +248,9 @@ describe('PersonPage', () => {
       [
         'a going project with a day',
         [project(1, 'Supper club', false, '2027-01-09')],
-        'Supper club · Sat, Jan 9 · Coming',
+        'Supper club · Sat, Jan 9',
       ],
-      ['a project with no day', [project(2, 'Picnic', false)], 'Picnic · Coming'],
+      ['a project with no day', [project(2, 'Picnic', false)], 'Picnic'],
       [
         'an over project',
         [project(3, 'Reunion', true, '2026-12-20')],

@@ -14,7 +14,6 @@ import {
   PersonAvatar,
   PressRow,
   Text,
-  TextLink,
   Title,
 } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -25,6 +24,7 @@ import { KIND_ICONS } from './kindIcons';
 import { PersonForm } from './PersonForm';
 import {
   agoWords,
+  allergyWords,
   ageWords,
   comingOf,
   comingWords,
@@ -304,7 +304,7 @@ function About({ person, isBig }: { person: PeopleContact; isBig: boolean }) {
               </Text>
               {person.allergies === undefined ? null : (
                 <Text size="lg" kind="strong" {...fz(isBig, 1.33)}>
-                  No {person.allergies}
+                  {allergyWords(person.allergies)}
                 </Text>
               )}
             </Stack>
@@ -312,7 +312,7 @@ function About({ person, isBig }: { person: PeopleContact; isBig: boolean }) {
         )}
         {person.likes === undefined && person.allergies !== undefined ? (
           <Text size="lg" kind="strong" {...fz(isBig, 1.33)}>
-            No {person.allergies}
+            {allergyWords(person.allergies)}
           </Text>
         ) : null}
         {dates.map(({ date, coming }) => (
@@ -368,8 +368,8 @@ The most rows of projects shown; the rest are "+N more".
 const MOST_PROJECTS = 3;
 
 /**
-The projects they are coming to, as one slim line of quiet links under the
-parts, each opening the project; nothing at all when there are none. Going
+The projects they are coming to, as one slim line of outlined chips under the
+parts, each a touch-size button opening the project; nothing at all when there are none. Going
 ones first, over ones last and quieter.
 */
 function ComingTo({ projects, isBig }: { projects: PeopleProject[]; isBig: boolean }) {
@@ -377,21 +377,21 @@ function ComingTo({ projects, isBig }: { projects: PeopleProject[]; isBig: boole
   const shown = projects.slice(0, MOST_PROJECTS);
   const more = projects.length - shown.length;
   return (
-    <Group gap="xl" align="baseline" wrap="wrap" px="md">
+    <Group gap="sm" align="center" wrap="wrap" px="md">
       <Text size="md" tone="quiet" {...fz(isBig, 1.1)}>
         Coming to
       </Text>
       {shown.map((project) => (
-        <Text
+        <Button
           key={project.projectId}
-          size="md"
-          {...fz(isBig, 1.1)}
-          {...(project.isOver && { tone: 'quiet' as const })}
+          kind="quiet"
+          component={Link}
+          to={project.page}
+          size="lg"
+          {...(project.isOver && { c: 'dimmed' })}
         >
-          <TextLink component={Link} to={project.page} kind="plain" isStandalone>
-            {projectWords(project)}
-          </TextLink>
-        </Text>
+          {projectWords(project)}
+        </Button>
       ))}
       {more > 0 ? (
         <Text size="md" tone="quiet" {...fz(isBig, 1.1)}>

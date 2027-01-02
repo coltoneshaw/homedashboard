@@ -148,14 +148,21 @@ export function rhythmWords(everyWeeks: number): string {
 }
 
 /**
-A project row's words: "Supper club · Sat, Jan 9 · Coming", or "Came" once it is over.
+A project's words: "Supper club · Sat, Jan 9", and "· Came" once it is over.
 */
 export function projectWords(project: PeopleProject): string {
   return [
     project.name,
     project.day === undefined ? undefined : weekdayShortDay(project.day),
-    project.isOver ? 'Came' : 'Coming',
+    project.isOver ? 'Came' : undefined,
   ]
     .filter((part) => part !== undefined)
     .join(' · ');
+}
+
+/**
+An allergy in words: "nuts" reads "No nuts"; one already written "No nuts" is not doubled.
+*/
+export function allergyWords(allergies: string): string {
+  return /^no\b/i.test(allergies) ? allergies : `No ${allergies}`;
 }
