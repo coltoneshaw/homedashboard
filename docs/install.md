@@ -41,6 +41,15 @@ chmod 600 .env
 
 The digest is in the release notes. README, "Deploying", step 1, has the table of what each line is.
 
+On the home network with plain http, two lines change. Use the address screens will open:
+
+```
+PUBLIC_URL=http://<host>:8080
+COOKIE_SECURE=false
+```
+
+The app is published on port 8080 of every interface. To change that, add one line to `.env`: `APP_PORT=8081` for another port (then `PUBLIC_URL` says `:8081` too), or `APP_PORT=127.0.0.1:8080` when a reverse proxy on the same machine is the only way in.
+
 ## 2. Make the seal key, and save it
 
 The seal key, `INTEGRATIONS_SEAL_KEY`, seals every key a parent types in Admin and every account a parent connects. **It cannot be remade.** Lose it and every connection is made again and every key typed again. Save it in your password manager now, apart from where your backups go: a backup and the key together give every sealed key to whoever holds both.
@@ -50,6 +59,8 @@ printf 'INTEGRATIONS_SEAL_KEY=%s\n' "$(openssl rand -base64 32)" > app.env
 chmod 600 app.env
 cat app.env      # copy the value into your password manager
 ```
+
+Section 8 proves a restore with `homedashboard seal check`. It is in v0.25.0, the release after v0.24.0, and later; an older image does not have it.
 
 Keys for your services (`INTEGRATION_<KEY>_<NAME>`, README "Deploying", step 1) go in the same `app.env`.
 
@@ -65,6 +76,8 @@ It migrates the database on start. Then, from any machine that can reach the nam
 ```bash
 curl https://dashboard.example.com/api/v1/health
 ```
+
+With plain http, use the same address as `PUBLIC_URL`: `curl http://<host>:8080/api/v1/health`.
 
 ```
 {"status":"ok","version":"vX.Y.Z","database":"ok"}
@@ -110,7 +123,7 @@ Read to me's voice and Talk's hearing are optional services the stack builds on 
 
 ## 8. Backups
 
-*Not walked yet.* `docs/backups.md`, "Compose": a nightly dump, a copy off the machine, and a restore into a second database that `homedashboard seal check` proves opens with the saved seal key.
+*Not walked yet.* `docs/backups.md`, "Compose": a nightly dump, a copy off the machine, and a restore into a second database that `homedashboard seal check` proves opens with the saved seal key. `seal check` needs v0.25.0 or later.
 
 ## 9. Upgrade, and the way back
 
