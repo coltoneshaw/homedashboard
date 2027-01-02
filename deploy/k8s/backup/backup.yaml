@@ -1,0 +1,162 @@
+# Every night: pg_dump to a file on its own volume, a check that the file
+# reads back, then old files removed. The command is in view below; there is
+# no script.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: homedashboard-backup
+spec:
+  # 03:30 every night, in timeZone. Change both to suit.
+  schedule: "30 3 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app: homedashboard-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            # The postgres user of the image below.
+            runAsUser: 26
+            runAsGroup: 26
+            fsGroup: 26
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: dump
+              # The database's own image, so pg_dump matches the server.
+              # Keep it equal to imageName in base/postgres.yaml.
+              image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:d4d779d419b39affea1877ef054e387c2738eef11e22d87ef8f0658b9fa48cf0
+              command: [sh, -c]
+              args:
+                - |
+                  set -eu
+                  umask 077
+                  f=/backup/homedashboard-$(date -u +%Y-%m-%dT%H%M).dump
+                  pg_dump -Fc -f "$f.part"
+                  pg_restore --list "$f.part" > /dev/null
+                  mv "$f.part" "$f"
+                  ls -l "$f"
+                  find /backup -name 'homedashboard-*.dump' -mtime +"$KEEP_DAYS" -print -delete
+              # pg_dump reads the connection from these, so the password
+              # is never in its arguments.
+              env:
+                - name: PGHOST
+                  valueFrom:
+                    secretKeyRef:
+                      name: homedashboard-db-app
+                      key: host
+                - name: PGPORT
+                  valueFrom:
+                    secretKeyRef:
+                      name: homedashboard-db-app
+                      key: port
+                - name: PGDATABASE
+                  valueFrom:
+                    secretKeyRef:
+                      name: homedashboard-db-app
+                      key: dbname
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: homedashboard-db-app
+                      key: username
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: homedashboard-db-app
+                      key: password
+                # How many days of dumps to keep.
+                - name: KEEP_DAYS
+                  value: "14"
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 512Mi
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: homedashboard-backup
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: homedashboard-backup
+spec:
+  accessModes: [ReadWriteOnce]
+  # BACKUP STORAGE: a class whose volumes live somewhere other than the
+  # database's, a NAS or another machine (kubectl get storageclass). Required.
+  storageClassName: set-in-overlay
+  resources:
+    requests:
+      storage: 20Gi
+---
+# The backup pod reaches DNS and the database, nothing else, and takes no
+# traffic.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: homedashboard-backup
+spec:
+  podSelector:
+    matchLabels:
+      app: homedashboard-backup
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: homedashboard-db
+      ports:
+        - port: 5432
+          protocol: TCP
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+# The database lets the backup pod in, beside what base/networkpolicy.yaml
+# allows.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: homedashboard-db-backup
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: homedashboard-db
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: homedashboard-backup
+      ports:
+        - port: 5432
+          protocol: TCP

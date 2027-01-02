@@ -420,7 +420,7 @@ k8s-check: $(KUSTOMIZE) $(KUBECONFORM) ## Build deploy/k8s and check it against 
 # outside make reaches a path or a URL here, and it removes nothing: it
 # downloads into .tools and copies each file in by name. A file of a kind that
 # was dropped from the lists stays until someone deletes it.
-override K8S_SCHEMA_KINDS := deployment-apps-v1 networkpolicy-networking-v1 configmap-v1 namespace-v1 service-v1
+override K8S_SCHEMA_KINDS := deployment-apps-v1 networkpolicy-networking-v1 configmap-v1 namespace-v1 service-v1 cronjob-batch-v1 persistentvolumeclaim-v1
 override K8S_SCHEMA_CRDS  := postgresql.cnpg.io/cluster_v1 traefik.io/ingressroute_v1alpha1
 # Asks each registry for the manifest of every image the built manifests name
 # (a HEAD request, no pull, no secret) and fails when one does not exist. It

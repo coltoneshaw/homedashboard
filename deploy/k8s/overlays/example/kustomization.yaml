@@ -43,3 +43,14 @@ patches:
       - op: replace
         path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
         value: traefik
+  - target:
+      kind: PersistentVolumeClaim
+      name: homedashboard-backup
+    patch: |-
+      # Required: storage away from the database's, a NAS or another machine.
+      - op: replace
+        path: /spec/storageClassName
+        value: example-backup-class
+# The nightly backup (docs/backups.md).
+components:
+  - ../../backup
