@@ -554,7 +554,7 @@ func TestK8sCheckIsOffline(t *testing.T) {
 	}
 	for _, kind := range []string{
 		"kubernetes/v1.35.0-standalone-strict/deployment-apps-v1.json", "crds/postgresql.cnpg.io/cluster_v1.json",
-		"crds/traefik.io/ingressroute_v1alpha1.json",
+		"crds/traefik.io/ingressroute_v1alpha1.json", "crds/cilium.io/ciliumnetworkpolicy_v2.json",
 	} {
 		if _, err := os.Stat(filepath.Join(root, "deploy/k8s/schemas", kind)); err != nil {
 			t.Errorf("a vendored schema is missing: %v", err)
@@ -580,7 +580,7 @@ func TestK8sSchemaTargetsTakeNothingFromOutside(t *testing.T) {
 	if strings.Contains(want[0], "rm ") || strings.Contains(want[0], "rmdir") {
 		t.Fatalf("the refresh target removes something:\n%s", want[0])
 	}
-	vars := []string{"K8S_VERSION", "K8S_SCHEMA_COMMIT", "CRDS_CATALOG_COMMIT", "K8S_DIRS", "K8S_SCHEMAS", "K8S_SCHEMA_KINDS", "K8S_SCHEMA_CRDS", "TOOLS_DIR"}
+	vars := []string{"K8S_VERSION", "K8S_SCHEMA_COMMIT", "CRDS_CATALOG_COMMIT", "K8S_DIRS", "K8S_SCHEMAS", "K8S_EXAMPLES", "K8S_SCHEMA_KINDS", "K8S_SCHEMA_CRDS", "TOOLS_DIR"}
 	hostile := []string{"a b", "$(shell id)", "$$HOME", "..", "../..", "/", "/etc", "x;id", "1.2.3&y"}
 	for _, name := range vars {
 		for _, value := range hostile {

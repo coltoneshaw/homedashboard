@@ -11,7 +11,12 @@ spec:
       database: homedashboard
       owner: homedashboard
   storage:
-    # Placeholder: the overlay sets the storage class and size.
+    # Placeholder: the overlay sets the size.
     size: 10Gi
+    # Required: the overlay replaces it with a real class. Never leave it to
+    # the cluster's default, which may be network file storage, wrong for a
+    # database. kubectl get storageclass lists yours. This name matches no
+    # class, so the volume stays Pending until the overlay sets one.
+    storageClass: set-in-overlay
   # Backups are the owner's: an object store, the Barman Cloud plugin, WAL
   # archiving, retention and a restore test. The overlay adds them.

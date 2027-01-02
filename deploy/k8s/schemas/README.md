@@ -5,7 +5,7 @@
 | Folder | What | Source | License |
 |---|---|---|---|
 | `kubernetes/v1.35.0-standalone-strict/` | Deployment, NetworkPolicy, ConfigMap, Namespace, Service | github.com/yannh/kubernetes-json-schema at the commit `K8S_SCHEMA_COMMIT` in the Makefile | Apache 2.0 (`licenses/kubernetes-json-schema.LICENSE-APACHE-2.0.txt`) |
-| `crds/` | CloudNativePG `Cluster`, Traefik `IngressRoute` | github.com/datreeio/CRDs-catalog at `CRDS_CATALOG_COMMIT` | MIT (`licenses/CRDs-catalog.LICENSE-MIT.txt`) |
+| `crds/` | CloudNativePG `Cluster`, Traefik `IngressRoute`, Cilium `CiliumNetworkPolicy` | github.com/datreeio/CRDs-catalog at `CRDS_CATALOG_COMMIT` | MIT (`licenses/CRDs-catalog.LICENSE-MIT.txt`) |
 
 About 1.3 MB in all, nearly all of it the Deployment (0.7 MB) and the Cluster CRD (0.4 MB).
 

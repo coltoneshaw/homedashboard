@@ -400,9 +400,12 @@ print-tool-versions: ## Print the pinned tool versions
 # (an unknown field fails). The schemas are in the repository, in
 # deploy/k8s/schemas, and the check reads only those: it never goes to the
 # network, and an object of a kind with no schema there fails ("could not
-# find schema"). make k8s-schemas-refresh is the one place that downloads.
+# find schema"). It checks deploy/k8s/examples the same way, file by file.
+# make k8s-schemas-refresh is the one place that downloads.
 override K8S_DIRS := deploy/k8s/base deploy/k8s/overlays/example
 override K8S_SCHEMAS := deploy/k8s/schemas
+# Example files an owner applies by hand, outside kustomize: checked one by one.
+override K8S_EXAMPLES := deploy/k8s/examples
 k8s-check: $(KUSTOMIZE) $(KUBECONFORM) ## Build deploy/k8s and check it against the schemas in the repository
 	@for d in $(K8S_DIRS); do \
 		echo "==> k8s-check $$d"; \
@@ -412,6 +415,12 @@ k8s-check: $(KUSTOMIZE) $(KUBECONFORM) ## Build deploy/k8s and check it against 
 			-schema-location '$(K8S_SCHEMAS)/crds/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
 			|| exit 1; \
 	done
+	@echo "==> k8s-check $(K8S_EXAMPLES)"
+	@$(KUBECONFORM) -strict -summary -exit-on-error \
+		-kubernetes-version $(K8S_VERSION) \
+		-schema-location '$(K8S_SCHEMAS)/kubernetes/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json' \
+		-schema-location '$(K8S_SCHEMAS)/crds/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+		$(K8S_EXAMPLES)
 
 # Downloads the schemas the manifests need into deploy/k8s/schemas, from the
 # two commits pinned above. Run it after a change of K8S_VERSION, a pin, or a
@@ -421,7 +430,7 @@ k8s-check: $(KUSTOMIZE) $(KUBECONFORM) ## Build deploy/k8s and check it against 
 # downloads into .tools and copies each file in by name. A file of a kind that
 # was dropped from the lists stays until someone deletes it.
 override K8S_SCHEMA_KINDS := deployment-apps-v1 networkpolicy-networking-v1 configmap-v1 namespace-v1 service-v1
-override K8S_SCHEMA_CRDS  := postgresql.cnpg.io/cluster_v1 traefik.io/ingressroute_v1alpha1
+override K8S_SCHEMA_CRDS  := postgresql.cnpg.io/cluster_v1 traefik.io/ingressroute_v1alpha1 cilium.io/ciliumnetworkpolicy_v2
 # Asks each registry for the manifest of every image the built manifests name
 # (a HEAD request, no pull, no secret) and fails when one does not exist. It
 # needs the network, so it is its own target: CI runs it, make check does not.

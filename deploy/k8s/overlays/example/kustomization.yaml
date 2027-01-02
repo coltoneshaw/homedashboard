@@ -1,9 +1,13 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 # An example. Reference only. Copy it and replace every placeholder.
+# The namespace, in this one place. A second install beside an old one takes
+# its own namespace; the names inside stay the same.
 namespace: homedashboard
 resources:
   - ../../base
+  # What the app may reach: the one list to edit.
+  - reach.yaml
 images:
   - name: ghcr.io/coltoneshaw/homedashboard
     # A published release, by digest (the release notes carry it).
@@ -33,7 +37,8 @@ patches:
       - op: replace
         path: /spec/storage/size
         value: 20Gi
-      - op: add
+      # Required: a class for a database, not network file storage.
+      - op: replace
         path: /spec/storage/storageClass
         value: example-storage-class
   - target:
