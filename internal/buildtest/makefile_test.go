@@ -31,7 +31,7 @@ func runMake(t *testing.T, extraEnv []string, args ...string) (string, error) {
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
 		switch name {
-		case "WORKER", "CI", "SMOKE_PROJECT", "SMOKE_PORT", "SMOKE_MOCK_PORT", "DATABASE_URL", "DEV_DB", "HOUSEHOLD_OK", "SEED_ARGS", "APP", "MAKEFLAGS", "GNUMAKEFLAGS", "MFLAGS", "MAKELEVEL", "LISTEN_ADDR", "VITE_PORT", "DB_PORT", "LAYOUT_DAY", "DEV_NOW", "LAYOUT_PAGES", "LAYOUT_STRICT":
+		case "WORKER", "CI", "SMOKE_PROJECT", "SMOKE_PORT", "SMOKE_MOCK_PORT", "DATABASE_URL", "DEV_DB", "HOUSEHOLD_OK", "SEED_ARGS", "APP", "MAKEFLAGS", "GNUMAKEFLAGS", "MFLAGS", "MAKELEVEL", "LISTEN_ADDR", "VITE_PORT", "DB_PORT", "LAYOUT_DAY", "DEV_NOW", "LAYOUT_PAGES", "LAYOUT_STRICT", "TEST_P":
 			continue
 		}
 		if strings.HasPrefix(name, "MOCK_") || strings.HasPrefix(name, "E2E_") || strings.HasPrefix(name, "TEST_DB_") || strings.HasPrefix(name, "TEST_DATABASE_") {
@@ -638,6 +638,43 @@ func TestAPIWalk(t *testing.T) {
 			}
 			if err != nil || !strings.Contains(out, tc.want) {
 				t.Fatalf("want %q (%v):\n%s", tc.want, err, out)
+			}
+		})
+	}
+}
+
+// TestTestPIsChecked lets an empty TEST_P or a whole number through to go
+// test's -p, and refuses anything else before a shell sees it.
+func TestTestPIsChecked(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		value string
+		want  string // in the dry run when allowed; empty when refused
+	}{
+		{"empty", "", "-race -cover"},
+		{"two", "2", "-p 2 -race -cover"},
+		{"twelve", "12", "-p 12 -race -cover"},
+		{"zero", "0", ""},
+		{"a leading zero", "02", ""},
+		{"a word", "two", ""},
+		{"a negative", "-1", ""},
+		{"with a space", "2 3", ""},
+		{"with a flag", "2 -run=x", ""},
+		{"a command", "2;true", ""},
+		{"a substitution", "`true`", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := runMake(t, nil, "test", "TEST_P="+tc.value)
+			if tc.want == "" {
+				if err == nil || !strings.Contains(out, "TEST_P must be empty or a whole number") {
+					t.Fatalf("TEST_P=%q was not refused: %v\n%s", tc.value, err, out)
+				}
+				return
+			}
+			if err != nil || !strings.Contains(out, tc.want) {
+				t.Fatalf("TEST_P=%q: want %q in the dry run, got %v:\n%s", tc.value, tc.want, err, out)
 			}
 		})
 	}

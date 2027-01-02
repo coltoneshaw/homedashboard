@@ -185,6 +185,7 @@ MOCK_PORT := $(lastword $(subst :, ,$(MOCK_ADDR)))
 #   is-shard   i/N, two numbers like is-port, as playwright --shard takes
 #   is-pages   paths joined by commas, like /today,/boards/kitchen
 #   is-stamp   a date and a time to the minute, like 2027-01-03T09:00
+#   is-count   a whole number, 1 or more: digits, no leading zero
 override comma  := ,
 override DIGITS := 0 1 2 3 4 5 6 7 8 9
 override LOWER  := a b c d e f g h i j k l m n o p q r s t u v w x y z
@@ -201,6 +202,7 @@ override port-of    = $(lastword $(subst :, ,$(1)))
 override HEX := $(DIGITS) a b c d e f
 override is-shard   = $(and $(call exact,$(1)),$(filter $(1),$(firstword $(subst /, ,$(1)))/$(lastword $(subst /, ,$(1)))),$(filter 2,$(words $(subst /, ,$(1)))),$(call is-port,$(firstword $(subst /, ,$(1)))),$(call is-port,$(lastword $(subst /, ,$(1)))))
 override is-sha     = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(HEX)),,yes),$(word 40,$(call spread,$(1),$(HEX)))),$(if $(word 41,$(call spread,$(1),$(HEX))),,yes))
+override is-count   = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(DIGITS)),,yes),$(filter-out 0%,$(1))),yes)
 override is-pages   = $(if $(and $(call exact,$(1)),$(filter /%,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(DIGITS) / $(comma) . _ -),,yes)),yes)
 
 # With WORKER set, DATABASE_URL is always the one built here from DEV_DB, so
@@ -455,7 +457,7 @@ vet: ## go vet
 	@go vet $(PKGS)
 
 test: $(GOTESTSUM) test-db-up ## Go tests, race + cover, on this checkout's test Postgres (make ports)
-	@$(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- $(TEST_P_FLAG) -race -cover -count=1 $(PKGS)
+	@$(if $(TEST_P),$(if $(call is-count,$(TEST_P)),,$(error TEST_P must be empty or a whole number of 1 or more, got '$(TEST_P)')))$(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- $(TEST_P_FLAG) -race -cover -count=1 $(PKGS)
 
 # The same test target on one half of the packages, each on its own runner in CI.
 test-a: ## Go tests for group A (GO_TEST_A)
