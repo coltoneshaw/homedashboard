@@ -34,7 +34,7 @@ func (s *seen) Dates(_ context.Context, from, to dates.Date, viewer auth.Princip
 // Today draws a project's day, a trip and a goal's planned night as the
 // calendar gives each to the reader, and nothing the calendar would not
 // give them: the parent, the kid it is for, the other kid and the bare wall.
-// A trip is on every day it covers, all day. A protected day stays off.
+// A trip is on every day it covers, all day, and so is a contact's birthday.
 func TestTodayDrawsTheDatesTheCalendarGivesTheReader(t *testing.T) {
 	t.Parallel()
 	w := newDayWorld(t, "America/Chicago", 2026, time.June, 10, 7)
@@ -62,7 +62,7 @@ func TestTodayDrawsTheDatesTheCalendarGivesTheReader(t *testing.T) {
 			date("goal-1", "goal", "Read together", at(0, 19), at(0, 20), false),
 			date("project-1", "project", "Fi's party", at(1, 15), at(1, 17), false),
 			date("project-2", "project", "Surprise", day(0), day(2), true),
-			date("special-1", "special_date", "Quiet day", day(0), day(2), true),
+			date("special-1", "special_date", "Rose's birthday", day(0), day(2), true),
 		},
 		who: map[string][]int64{
 			"trip-1":    {parent, fi, wren, 0},
@@ -79,10 +79,10 @@ func TestTodayDrawsTheDatesTheCalendarGivesTheReader(t *testing.T) {
 		client          *apitest.Client
 		today, tomorrow []string
 	}{
-		{"parent", w.env.AsPerson(t, parent), []string{"Lake trip", "Surprise", "Read together"}, []string{"Lake trip", "Surprise", "Fi's party"}},
-		{"the kid", w.env.AsPerson(t, fi), []string{"Lake trip", "Read together"}, []string{"Lake trip", "Fi's party"}},
-		{"the other kid", w.env.AsPerson(t, wren), []string{"Lake trip"}, []string{"Lake trip"}},
-		{"bare wall", w.env.AsDevice(t), []string{"Lake trip"}, []string{"Lake trip"}},
+		{"parent", w.env.AsPerson(t, parent), []string{"Lake trip", "Surprise", "Rose's birthday", "Read together"}, []string{"Lake trip", "Surprise", "Rose's birthday", "Fi's party"}},
+		{"the kid", w.env.AsPerson(t, fi), []string{"Lake trip", "Rose's birthday", "Read together"}, []string{"Lake trip", "Rose's birthday", "Fi's party"}},
+		{"the other kid", w.env.AsPerson(t, wren), []string{"Lake trip", "Rose's birthday"}, []string{"Lake trip", "Rose's birthday"}},
+		{"bare wall", w.env.AsDevice(t), []string{"Lake trip", "Rose's birthday"}, []string{"Lake trip", "Rose's birthday"}},
 	}
 	for _, rd := range readers {
 		got := w.get(t, rd.client, fi)

@@ -1916,6 +1916,7 @@
               "project",
               "travel",
               "goal",
+              "special_date",
               "dinner"
             ],
             "type": "string"
@@ -11775,6 +11776,259 @@
         ],
         "type": "object"
       },
+      "PeopleContact": {
+        "additionalProperties": false,
+        "properties": {
+          "dates": {
+            "items": {
+              "$ref": "#/components/schemas/PeopleDate"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isParentsOnly": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "next": {
+            "$ref": "#/components/schemas/PeopleNextDate"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isParentsOnly",
+          "dates"
+        ],
+        "type": "object"
+      },
+      "PeopleContactChange": {
+        "additionalProperties": false,
+        "properties": {
+          "clearWho": {
+            "type": "boolean"
+          },
+          "isParentsOnly": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "who": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PeopleContactInput": {
+        "additionalProperties": false,
+        "properties": {
+          "dates": {
+            "items": {
+              "$ref": "#/components/schemas/PeopleDateInput"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "isParentsOnly": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "who": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "PeopleContactList": {
+        "additionalProperties": false,
+        "properties": {
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/PeopleContact"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "contacts"
+        ],
+        "type": "object"
+      },
+      "PeopleDate": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "birthday",
+              "anniversary",
+              "other"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "month": {
+            "format": "int64",
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "year": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "month",
+          "day"
+        ],
+        "type": "object"
+      },
+      "PeopleDateInput": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "birthday",
+              "anniversary",
+              "other"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "month": {
+            "format": "int64",
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "year": {
+            "format": "int64",
+            "maximum": 2200,
+            "minimum": 1900,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "month",
+          "day"
+        ],
+        "type": "object"
+      },
+      "PeopleDatesInput": {
+        "additionalProperties": false,
+        "properties": {
+          "dates": {
+            "items": {
+              "$ref": "#/components/schemas/PeopleDateInput"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "dates"
+        ],
+        "type": "object"
+      },
+      "PeopleNextDate": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "dateId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "daysAway": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "birthday",
+              "anniversary",
+              "other"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "years": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dateId",
+          "kind",
+          "date",
+          "daysAway"
+        ],
+        "type": "object"
+      },
       "Person": {
         "additionalProperties": false,
         "properties": {
@@ -12268,7 +12522,8 @@
               "event",
               "project",
               "travel",
-              "goal"
+              "goal",
+              "special_date"
             ],
             "type": "string"
           },
@@ -17672,6 +17927,367 @@
           "todos",
           "calendar",
           "people"
+        ]
+      }
+    },
+    "/contacts": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA reader who is not a parent gets no contact marked isParentsOnly, and none at all when a parent has kept People to the parents.",
+        "operationId": "list-people-contacts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleContactList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The contacts the reader may see, by their soonest date",
+        "tags": [
+          "People"
+        ],
+        "x-module": "contacts"
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. 422 for a label on a birthday or an anniversary, an other date without one, a day the month does not have, February 29 in a year that has none, or a year after this one.",
+        "operationId": "add-people-contact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleContactInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleContact"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add a contact",
+        "tags": [
+          "People"
+        ],
+        "x-event": "contacts.added",
+        "x-module": "contacts",
+        "x-topics": [
+          "contacts",
+          "calendar",
+          "today"
+        ]
+      }
+    },
+    "/contacts/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only.",
+        "operationId": "remove-people-contact",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove a contact and its dates",
+        "tags": [
+          "People"
+        ],
+        "x-event": "contacts.removed",
+        "x-module": "contacts",
+        "x-topics": [
+          "contacts",
+          "calendar",
+          "today"
+        ]
+      },
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\n404 when the reader may not see it.",
+        "operationId": "get-people-contact",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleContact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "One contact with its dates",
+        "tags": [
+          "People"
+        ],
+        "x-module": "contacts"
+      },
+      "patch": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. 422 for clearWho beside who.",
+        "operationId": "change-people-contact",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleContactChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleContact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Rename a contact, change its line or who sees it",
+        "tags": [
+          "People"
+        ],
+        "x-event": "contacts.changed",
+        "x-module": "contacts",
+        "x-topics": [
+          "contacts",
+          "calendar",
+          "today"
+        ]
+      }
+    },
+    "/contacts/{id}/dates": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. The list sent replaces the one kept, in one save. 422 as for adding.",
+        "operationId": "set-people-contact-dates",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleDatesInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleContact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Save a contact's whole list of dates",
+        "tags": [
+          "People"
+        ],
+        "x-event": "contacts.changed",
+        "x-module": "contacts",
+        "x-topics": [
+          "contacts",
+          "calendar",
+          "today"
         ]
       }
     },
@@ -33824,6 +34440,7 @@
           "chores",
           "goals",
           "projects",
+          "contacts",
           "house",
           "movies",
           "fitness",
@@ -33907,6 +34524,7 @@
           "chores",
           "goals",
           "projects",
+          "contacts",
           "house",
           "movies",
           "fitness",

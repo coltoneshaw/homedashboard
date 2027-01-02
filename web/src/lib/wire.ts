@@ -1109,6 +1109,131 @@ export interface DeviceClaimInput {
 }
 
 //////////
+// source: contacts.go
+
+/**
+ * PeopleContactList is the answer from GET /api/v1/contacts: the
+ * contacts the reader may see, by their soonest coming date, then name.
+ */
+export interface PeopleContactList {
+  contacts: PeopleContact[];
+}
+/**
+ * PeopleContact is someone outside the house the family keeps dates for. It
+ * is never a person of the household: never in a picker, never given a task.
+ */
+export interface PeopleContact {
+  id: number /* int64 */;
+  name: string;
+  /**
+   * Who is one line about them, such as "Jo's mother"; left out when
+   * there is none.
+   */
+  who?: string;
+  /**
+   * IsParentsOnly is the "Only parents see" mark. A reader who is not a
+   * parent is never sent such a contact.
+   */
+  isParentsOnly: boolean;
+  dates: PeopleDate[];
+  /**
+   * Next is the soonest coming date, today counting; left out when the
+   * contact has no dates.
+   */
+  next?: PeopleNextDate;
+}
+/**
+ * PeopleDate is a date that comes round every year.
+ */
+export interface PeopleDate {
+  id: number /* int64 */;
+  kind: 'birthday' | 'anniversary' | 'other';
+  /**
+   * Label names an other date, such as "Moved house"; left out for a
+   * birthday or an anniversary.
+   */
+  label?: string;
+  month: number /* int */;
+  /**
+   * Day is checked against the month. February 29 shows on February 28
+   * in a year that has none.
+   */
+  day: number /* int */;
+  /**
+   * Year is when it first happened, when known.
+   */
+  year?: number /* int */;
+}
+/**
+ * PeopleNextDate is a contact's soonest coming date.
+ */
+export interface PeopleNextDate {
+  dateId: number /* int64 */;
+  kind: 'birthday' | 'anniversary' | 'other';
+  label?: string;
+  /**
+   * Date is its next day in the household's zone, YYYY-MM-DD; today
+   * counts.
+   */
+  date: string;
+  /**
+   * DaysAway is how many days until it: 0 is today.
+   */
+  daysAway: number /* int */;
+  /**
+   * Years is the age turned or the years married on that day; left out
+   * when the year is not known.
+   */
+  years?: number /* int */;
+}
+/**
+ * PeopleDateInput is one date in a save.
+ */
+export interface PeopleDateInput {
+  kind: 'birthday' | 'anniversary' | 'other';
+  /**
+   * Label is needed for an other date and refused for the rest.
+   */
+  label?: string;
+  month: number /* int */;
+  day: number /* int */;
+  /**
+   * Year is refused when it is after this year, or when it is not a leap
+   * year for February 29.
+   */
+  year?: number /* int */;
+}
+/**
+ * PeopleContactInput is the body of POST /api/v1/contacts.
+ */
+export interface PeopleContactInput {
+  name: string;
+  who?: string;
+  isParentsOnly?: boolean;
+  dates?: PeopleDateInput[];
+}
+/**
+ * PeopleContactChange is the body of PATCH /api/v1/contacts/{id}:
+ * each field sent is changed, and the rest are kept.
+ */
+export interface PeopleContactChange {
+  name?: string;
+  who?: string;
+  /**
+   * ClearWho takes the line away; refused beside who.
+   */
+  clearWho?: boolean;
+  isParentsOnly?: boolean;
+}
+/**
+ * PeopleDatesInput is the body of PUT /api/v1/contacts/{id}/dates:
+ * the contact's whole list of dates, which replaces the one kept.
+ */
+export interface PeopleDatesInput {
+  dates: PeopleDateInput[];
+}
+
+//////////
 // source: devices.go
 
 /**
@@ -7926,10 +8051,10 @@ export interface LeaveTimes {
  */
 export interface PlanItem {
   /**
-   * Kind is the calendar's kind: an ordinary event, a project's day, a trip
-   * or a goal's planned night.
+   * Kind is the calendar's kind: an ordinary event, a project's day, a
+   * trip, a goal's planned night or a contact's date.
    */
-  kind: 'event' | 'project' | 'travel' | 'goal';
+  kind: 'event' | 'project' | 'travel' | 'goal' | 'special_date';
   /**
    * Start is when it starts, in the household's timezone.
    */
@@ -7998,9 +8123,9 @@ export interface DayLink {
 export interface DayItem {
   /**
    * Kind is an ordinary event, a project's day, a trip, a goal's planned
-   * night, or the dinner.
+   * night, a contact's date, or the dinner.
    */
-  kind: 'event' | 'project' | 'travel' | 'goal' | 'dinner';
+  kind: 'event' | 'project' | 'travel' | 'goal' | 'special_date' | 'dinner';
   /**
    * ID names the item among the ones in the answer.
    */

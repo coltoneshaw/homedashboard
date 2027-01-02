@@ -223,6 +223,10 @@ The platform list (`kit.Lists`, the owner's plan in q1119) keeps every rule belo
 
 A template a parent saved from a project (`docs/projects.md`, "Saved templates") is the parents' alone: a kid and the bare wall are sent only the templates built in, from `GET /projects/templates`, and every route that reads one template, saves, changes or removes one is a parent's (403 to anyone else). A saved template carries the row names and note lines of a project that may have been shown to the parents alone, and it has no rule of its own to follow the project's, so it is closed to all but the parents. Saving reads the project as the parent sees it: one they may not see answers 404.
 
+## Contacts
+
+A contact marked `isParentsOnly` goes to parents alone: a kid, the bare wall and a read token do not get it in `GET /contacts`, get 404 by id, and get none of its dates on the calendar or Today. The rest follow one thing, `contacts.all`, open to start. There is no thing per contact: the stored flag is the one truth (`docs/people.md`).
+
 ## What it does not do yet
 
 - **A kid arranging at the wall.** A kid arranges their own page where they are signed in as themselves: their phone, through the proxy. At the wall the Money screen asks for that kid's own PIN: the PIN call takes a `personId`, only that kid's PIN opens it, and a sibling's or parent's PIN counts as wrong toward the lock. A kid with no PIN set is refused with a 409 (a parent sets one in Admin).

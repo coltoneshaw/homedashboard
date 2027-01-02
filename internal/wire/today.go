@@ -23,9 +23,9 @@ type LeaveTimes struct {
 
 // PlanItem is one thing on tomorrow's plan.
 type PlanItem struct {
-	// Kind is the calendar's kind: an ordinary event, a project's day, a trip
-	// or a goal's planned night.
-	Kind string `json:"kind" enum:"event,project,travel,goal" tstype:"'event' | 'project' | 'travel' | 'goal'"`
+	// Kind is the calendar's kind: an ordinary event, a project's day, a
+	// trip, a goal's planned night or a contact's date.
+	Kind string `json:"kind" enum:"event,project,travel,goal,special_date" tstype:"'event' | 'project' | 'travel' | 'goal' | 'special_date'"`
 	// Start is when it starts, in the household's timezone.
 	Start time.Time `json:"start"`
 	// IsAllDay is true for an event that has no time: the tile says "all day".
@@ -68,8 +68,8 @@ type DayLink struct {
 // or tonight's dinner.
 type DayItem struct {
 	// Kind is an ordinary event, a project's day, a trip, a goal's planned
-	// night, or the dinner.
-	Kind string `json:"kind" enum:"event,project,travel,goal,dinner" tstype:"'event' | 'project' | 'travel' | 'goal' | 'dinner'"`
+	// night, a contact's date, or the dinner.
+	Kind string `json:"kind" enum:"event,project,travel,goal,special_date,dinner" tstype:"'event' | 'project' | 'travel' | 'goal' | 'special_date' | 'dinner'"`
 	// ID names the item among the ones in the answer.
 	ID string `json:"id"`
 	// Title is as Calendar shows it to this reader ("Busy", "Appointment"),

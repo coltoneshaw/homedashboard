@@ -43,6 +43,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/calendar"
 	"github.com/coltoneshaw/homedashboard/internal/chores"
+	"github.com/coltoneshaw/homedashboard/internal/contacts"
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/feeds"
 	"github.com/coltoneshaw/homedashboard/internal/fitness"
@@ -396,6 +397,10 @@ func New(deps home.Deps) *Registry {
 		{
 			ID: "projects", Name: "Projects", About: "A day to get ready for, such as hosting, a move or a trip: a board and a list made together.",
 			Services: []any{projects.New(deps.For("projects"))},
+		},
+		{
+			ID: "contacts", Name: "People", About: "The people outside the house the family keeps birthdays and anniversaries for.",
+			Services: []any{contacts.New(deps.For("contacts"))},
 		},
 		{
 			ID: "house", Name: "House", About: "Lights, doors and the rest of the house.",

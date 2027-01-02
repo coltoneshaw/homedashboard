@@ -36,6 +36,7 @@ func fixed(value string) pick { return pick{fixed: value} }
 var ids = map[string]map[string]pick{
 	"/boards/{key}":                            {"key": row(`SELECT key FROM boards ORDER BY key LIMIT 1`)},
 	"/calendar/events/{id}":                    {"id": row(`SELECT id::text FROM calendar_events ORDER BY id LIMIT 1`)},
+	"/contacts/{id}":                           {"id": row(`SELECT id::text FROM contacts ORDER BY id LIMIT 1`)},
 	"/fitness/workouts/{id}":                   {"id": row(`SELECT id::text FROM fitness_workouts ORDER BY id LIMIT 1`)},
 	"/goal-containers/{id}":                    {"id": row(`SELECT id::text FROM goal_containers ORDER BY id LIMIT 1`)},
 	"/goal-containers/{id}/entries":            {"id": row(`SELECT id::text FROM goal_containers ORDER BY id LIMIT 1`)},
