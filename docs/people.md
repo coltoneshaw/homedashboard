@@ -61,4 +61,4 @@ A parent sees every contact. A kid, the bare wall and a read token see the conta
 
 ## On the calendar and Today
 
-The dates are offered as the calendar kind `special_date`, whole day, titled by the server ("Rose's birthday", "Rose's anniversary", "Rose: Name day"), with the same reader rule. Today shows them. They carry no page yet: the People page for one contact (`/people/:id`) is not on main. When it is, the dates gain it.
+The dates are offered as the calendar kind `special_date`, whole day, titled by the server ("Rose's birthday", "Rose's anniversary", "Rose: Name day"), with the same reader rule. Today shows them. Each carries the contact's page, `/people/<id>`, as `page`: the platform keeps it when the reader may open the person page, and leaves the date without a page otherwise.

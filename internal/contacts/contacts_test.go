@@ -72,8 +72,8 @@ func (w *world) list(t *testing.T, c *apitest.Client) []string {
 	return names(apitest.Decode[wire.PeopleContactList](t, resp).Contacts)
 }
 
-// calendar is the titles of the special dates the reader's calendar holds
-// over the next two weeks.
+// calendar is the special dates the reader's calendar holds over the next
+// two weeks, each as its title and the page a tap opens.
 func (w *world) calendar(t *testing.T, c *apitest.Client) []string {
 	t.Helper()
 	resp := apitest.Do(t, c, http.MethodGet, "/api/v1/calendar/events?from=2027-03-10&to=2027-03-24", nil)
@@ -83,16 +83,17 @@ func (w *world) calendar(t *testing.T, c *apitest.Client) []string {
 		if e.Kind != "special_date" {
 			continue
 		}
-		if !e.IsAllDay || e.Page != "" || !strings.HasPrefix(e.ID, "contact-date-") {
+		if !e.IsAllDay || !strings.HasPrefix(e.ID, "contact-date-") {
 			t.Errorf("a special date %+v", e)
 		}
-		out = append(out, e.Title)
+		out = append(out, e.Title+" "+e.Page)
 	}
 	slices.Sort(out)
 	return out
 }
 
-// today is the titles of the special dates on Fi's day as the reader sees it.
+// today is the special dates on Fi's day as the reader sees it, each as its
+// title and the page a tap opens.
 func (w *world) today(t *testing.T, c *apitest.Client) []string {
 	t.Helper()
 	resp := apitest.Do(t, c, http.MethodGet, fmt.Sprintf("/api/v1/today/day?personId=%d", w.fi), nil)
@@ -100,7 +101,7 @@ func (w *world) today(t *testing.T, c *apitest.Client) []string {
 	out := []string{}
 	for _, it := range apitest.Decode[wire.PersonDay](t, resp).Items {
 		if it.Kind == "special_date" {
-			out = append(out, it.Title)
+			out = append(out, it.Title+" "+it.Page)
 		}
 	}
 	slices.Sort(out)
@@ -236,14 +237,15 @@ func TestWhoSeesAContact(t *testing.T) {
 			for who, c := range w.readers {
 				s := want[who]
 				var list, cal, day []string
+				rose, dana := fmt.Sprintf(" /people/%d", open.ID), fmt.Sprintf(" /people/%d", marked.ID)
 				if s.open {
 					list = append(list, "Rose")
-					cal = append(cal, "Rose's birthday")
+					cal = append(cal, "Rose's birthday"+rose)
 				}
 				if s.marked {
 					list = append([]string{"Dana"}, list...)
-					cal = append(cal, "Dana's anniversary", "Dana's birthday")
-					day = append(day, "Dana's birthday")
+					cal = append(cal, "Dana's anniversary"+dana, "Dana's birthday"+dana)
+					day = append(day, "Dana's birthday"+dana)
 				}
 				slices.Sort(cal)
 				if got := w.list(t, c); !slices.Equal(got, nonNil(list)) {
@@ -461,6 +463,30 @@ func TestTheSchemaHoldsTheDates(t *testing.T) {
 			INSERT INTO contacts (name, created_at, updated_at) VALUES ($1, now(), now())`, name)
 		if err == nil {
 			t.Errorf("the schema took a contact named %q", name)
+		}
+	}
+}
+
+// A date's tap opens the contact's page only for a reader who may open
+// that page: with the person page kept to the parents, a kid and the bare
+// wall still have the date, with no page.
+func TestADatesPageFollowsThePersonPage(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	rose := w.add(t, wire.PeopleContactInput{Name: "Rose", Dates: []wire.PeopleDateInput{birthday(3, 12, ptr(1950))}})
+	apitest.WantStatus(t, apitest.Do(t, w.parent(), http.MethodPut, "/api/v1/visibility/contacts.page.person",
+		wire.VisibilityInput{Audience: "parents"}), http.StatusOK)
+	page := fmt.Sprintf("Rose's birthday /people/%d", rose.ID)
+	for _, tc := range []struct {
+		who  string
+		want string
+	}{
+		{"parent", page},
+		{"kid", "Rose's birthday "},
+		{"bare wall", "Rose's birthday "},
+	} {
+		if got := w.calendar(t, w.readers[tc.who]); !slices.Equal(got, []string{tc.want}) {
+			t.Errorf("%s: calendar %q, want %q", tc.who, got, tc.want)
 		}
 	}
 }

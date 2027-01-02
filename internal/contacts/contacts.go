@@ -574,7 +574,7 @@ func (s *Service) Dates(ctx context.Context, from, to dates.Date, viewer auth.Pr
 					ID:    "contact-date-" + strconv.FormatInt(d.id, 10) + "-" + strconv.Itoa(day.Year),
 					Title: titleOf(c.name, d), Start: day.Start(local.Loc), End: day.AddDays(1).Start(local.Loc),
 					AllDay: true, Family: true, ShowInWeek: true, Display: "normal", Kind: "special_date",
-					PersonIDs: []int64{}, DayLabel: day.Long(),
+					PersonIDs: []int64{}, DayLabel: day.Long(), Page: "/people/" + strconv.FormatInt(c.id, 10),
 				}
 				e.TimeLabel, e.StartLabel = dates.WhenWords(e.Start, e.End, e.AllDay)
 				out = append(out, e)

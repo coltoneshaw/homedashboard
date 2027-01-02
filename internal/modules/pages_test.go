@@ -63,24 +63,31 @@ func TestADatesPageIsKeptOnlyWhenTheReaderMayOpenIt(t *testing.T) {
 	}
 	var boards kit.BoardsKit
 	pages := map[string]string{
-		"own page":           "/pets",
-		"closed page":        "/pets/vet",
-		"page with a param":  "/pets/:id",
-		"a filled param":     "/pets/7",
-		"another's page":     "/plants",
-		"no page at all":     "/elsewhere",
-		"own board":          boards.Page(held("pets", "walks", true, false)),
-		"own parents' board": boards.Page(held("pets", "bills", false, false)),
-		"own put-away board": boards.Page(held("pets", "old", true, true)),
-		"another's board":    boards.Page(held("plants", "beds", true, false)),
-		"a family board":     boards.Page(family.Key),
-		"a missing board":    boards.Page("nowhere"),
-		"a deeper path":      boards.Page("walks/more"),
-		"no page":            "",
+		"own page":            "/pets",
+		"closed page":         "/pets/vet",
+		"page with a param":   "/pets/:id",
+		"a filled param":      "/pets/7",
+		"a word for a param":  "/pets/abc",
+		"a zero param":        "/pets/0",
+		"a param and more":    "/pets/7/more",
+		"a filled closed one": "/pets/vet/7",
+		"another's page":      "/plants",
+		"no page at all":      "/elsewhere",
+		"own board":           boards.Page(held("pets", "walks", true, false)),
+		"own parents' board":  boards.Page(held("pets", "bills", false, false)),
+		"own put-away board":  boards.Page(held("pets", "old", true, true)),
+		"another's board":     boards.Page(held("plants", "beds", true, false)),
+		"a family board":      boards.Page(family.Key),
+		"a missing board":     boards.Page("nowhere"),
+		"a deeper path":       boards.Page("walks/more"),
+		"no page":             "",
 	}
 	registry := modules.Of(home.Deps{DB: db, Clock: clock.Fixed(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))}, []modules.Module{
 		{ID: "pets", Name: "Pets", About: "Who is fed.", Services: []any{pager{pages}}, Pages: []modules.Page{
-			{Path: "/pets"}, {Path: "/pets/vet", Key: "vet", Under: "/pets", Closed: true}, {Path: "/pets/:id", Key: "one", Under: "/pets"},
+			{Path: "/pets"},
+			{Path: "/pets/vet", Key: "vet", Under: "/pets", Closed: true},
+			{Path: "/pets/:id", Key: "one", Under: "/pets"},
+			{Path: "/pets/vet/:id", Key: "visit", Under: "/pets/vet", Closed: true},
 		}},
 		{ID: "plants", Name: "Plants", About: "What is watered.", Pages: []modules.Page{{Path: "/plants"}}},
 	})
@@ -95,9 +102,9 @@ func TestADatesPageIsKeptOnlyWhenTheReaderMayOpenIt(t *testing.T) {
 		viewer auth.Principal
 		want   []string
 	}{
-		{"a parent", auth.Principal{Kind: auth.KindPIN, Role: auth.RoleParent}, []string{"own page", "closed page", "own board", "own parents' board"}},
-		{"a kid", auth.Principal{Kind: auth.KindPIN, PersonID: kid.ID, Role: auth.RoleKid}, []string{"own page", "own board"}},
-		{"the bare wall", auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, []string{"own page", "own board"}},
+		{"a parent", auth.Principal{Kind: auth.KindPIN, Role: auth.RoleParent}, []string{"own page", "closed page", "a filled param", "a filled closed one", "own board", "own parents' board"}},
+		{"a kid", auth.Principal{Kind: auth.KindPIN, PersonID: kid.ID, Role: auth.RoleKid}, []string{"own page", "a filled param", "own board"}},
+		{"the bare wall", auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, []string{"own page", "a filled param", "own board"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
