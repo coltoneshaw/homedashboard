@@ -232,8 +232,9 @@ func forbiddenInHandler(operationID string, p auth.Principal) bool {
 		(operationID == "buy-reward" || operationID == "spin-wheel") && p.Kind == auth.KindService ||
 		// An ask is somebody at the screen's, and no token's.
 		operationID == "ask-for-movie-film" && p.Kind == auth.KindService ||
-		// A camera's picture is for a screen: a token lives outside the house.
-		operationID == "get-house-camera-picture" && p.Kind == auth.KindService ||
+		// A camera's picture, and a vacuum's map, is for a screen: a token
+		// lives outside the house.
+		(operationID == "get-house-camera-picture" || operationID == "get-house-vacuum-map") && p.Kind == auth.KindService ||
 		// Notices on a phone are stopped by a person signed in on it.
 		operationID == "unsubscribe-push" && p.Kind != auth.KindPIN
 }
