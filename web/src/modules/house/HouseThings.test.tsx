@@ -5,6 +5,7 @@ import { renderModule, refuse } from '@/test/renderUi';
 import {
   house,
   houseDoor,
+  houseContact,
   houseLight,
   houseSensor,
   houseSignals,
@@ -34,13 +35,13 @@ describe('the Rooms tile', () => {
       sensors: [
         houseSensor(),
         houseSensor({ id: 's.h', what: 'humidity', value: '45', unit: '%' }),
-        houseSensor({ id: 's.m', what: 'motion', value: undefined, unit: undefined, isOn: true }),
+        houseContact({ id: 's.m' }),
       ],
       seen: '1 of 2 on · 70° · 45% · Motion seen',
     },
     {
       what: 'motion clear',
-      sensors: [houseSensor({ id: 's.m', what: 'motion', value: undefined, isOn: false })],
+      sensors: [houseContact({ id: 's.m', isOn: false })],
       seen: '1 of 2 on · Motion clear',
     },
     {
@@ -92,10 +93,10 @@ describe('the Rooms tile', () => {
   });
 
   it('says Not reachable, shows no old state and takes no press', async () => {
-    let sent = false;
+    let isSent = false;
     draw(() => house({ switches: [houseSwitch({ isUnreachable: true })] }), {
       'PUT /house/switches/{id}': () => {
-        sent = true;
+        isSent = true;
         return house();
       },
     });
@@ -104,7 +105,7 @@ describe('the Rooms tile', () => {
     expect(plug).not.toBeChecked();
     expect(plug).toBeDisabled();
     await userEvent.click(plug);
-    expect(sent).toBe(false);
+    expect(isSent).toBe(false);
   });
 });
 
@@ -116,9 +117,7 @@ describe('Around the house with sensors', () => {
     draw(() =>
       house({
         lights: [houseLight()],
-        sensors: [
-          houseSensor({ id: 's.a', name: 'Sink alarm', what, value: undefined, isOn: true }),
-        ],
+        sensors: [houseContact({ id: 's.a', name: 'Sink alarm', what })],
       }),
     );
     expect(await screen.findByText('1 need a look')).toBeVisible();
@@ -128,7 +127,7 @@ describe('Around the house with sensors', () => {
   });
 
   it('says nothing of a dry leak sensor', async () => {
-    draw(() => house({ sensors: [houseSensor({ what: 'leak', value: undefined, isOn: false })] }));
+    draw(() => house({ sensors: [houseContact({ what: 'leak', isOn: false })] }));
     expect(await screen.findByText('All good')).toBeVisible();
   });
 
@@ -139,9 +138,7 @@ describe('Around the house with sensors', () => {
     draw(() =>
       house({
         signals: houseSignals({ doors: [houseDoor({ isLocked })] }),
-        sensors: [
-          houseSensor({ id: 's.d', name: 'Front door', what: 'door', value: undefined, isOn }),
-        ],
+        sensors: [houseContact({ id: 's.d', name: 'Front door', what: 'door', isOn })],
       }),
     );
     expect(await screen.findByText(words)).toBeVisible();
@@ -151,11 +148,10 @@ describe('Around the house with sensors', () => {
     draw(() =>
       house({
         sensors: [
-          houseSensor({
+          houseContact({
             id: 's.d',
             name: 'Front door',
             what: 'door',
-            value: undefined,
             isOn: true,
             isUnreachable: true,
           }),

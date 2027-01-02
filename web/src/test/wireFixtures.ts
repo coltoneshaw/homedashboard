@@ -2707,6 +2707,21 @@ export function houseSensor(overrides: Partial<HouseSensor> = {}): HouseSensor {
 }
 
 /**
+A yes or no sensor, the motion sensor of the kitchen, that says yes.
+*/
+export function houseContact(overrides: Partial<HouseSensor> = {}): HouseSensor {
+  return {
+    id: 'binary_sensor.kitchen_motion',
+    name: 'Kitchen motion',
+    room: 'Kitchen',
+    roomId: 'kitchen',
+    what: 'motion',
+    isOn: true,
+    ...overrides,
+  };
+}
+
+/**
 A connected house: one lit kitchen, one scene, one speaker, one door, the
 garage shut, the heat at 68, nothing waiting. Pass `isConnected: false` for
 a house with no Home Assistant, as the server sends it: empty lists.

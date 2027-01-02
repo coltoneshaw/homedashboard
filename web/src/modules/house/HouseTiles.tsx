@@ -173,10 +173,12 @@ function lightsHint(house: House) {
 The rooms first, then the switches, each a card.
 */
 function roomsAndSwitches(house: House) {
-  return [
-    ...roomsOf(house.lights).map((room) => ({ key: room.id, room, thing: undefined })),
-    ...house.switches.map((thing) => ({ key: thing.id, room: undefined, thing })),
-  ];
+  type RoomOrSwitch =
+    | { key: string; room: ReturnType<typeof roomsOf>[number] }
+    | { key: string; thing: House['switches'][number] };
+  const rooms: RoomOrSwitch[] = roomsOf(house.lights).map((room) => ({ key: room.id, room }));
+  const things: RoomOrSwitch[] = house.switches.map((thing) => ({ key: thing.id, thing }));
+  return [...rooms, ...things];
 }
 
 function SwitchCard({
@@ -229,23 +231,23 @@ function LightsBody({
         cardWidth="half"
         {...(onMore && { onMore })}
       >
-        {(card) =>
-          card.room ? (
+        {(card) => {
+          if ('thing' in card) return <SwitchCard thing={card.thing} actions={actions} />;
+          const { room } = card;
+          return (
             <RoomSwitch
-              name={card.room.name}
-              on={card.room.lights.filter((light) => light.isOn).length}
-              total={card.room.lights.length}
-              needsPin={card.room.lights.some((light) => light.needsPin)}
+              name={room.name}
+              on={room.lights.filter((light) => light.isOn).length}
+              total={room.lights.length}
+              needsPin={room.lights.some((light) => light.needsPin)}
               isBusy={actions.isBusy}
-              reading={readingOf(house.sensors, card.room.id)}
+              reading={readingOf(house.sensors, room.id)}
               onChange={(isOn) => {
-                if (card.room) actions.setRoom(card.room.id, isOn);
+                actions.setRoom(room.id, isOn);
               }}
             />
-          ) : card.thing ? (
-            <SwitchCard thing={card.thing} actions={actions} />
-          ) : null
-        }
+          );
+        }}
       </FitList>
     </>
   );

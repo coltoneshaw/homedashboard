@@ -39,6 +39,10 @@ export function readingOf(sensors: readonly HouseSensor[], roomId: string): Room
   return reading;
 }
 
+function motionWords(isSeen: boolean): string {
+  return isSeen ? 'Motion seen' : 'Motion clear';
+}
+
 /**
 The words of a reading: "70° · 45% · Motion seen".
 */
@@ -46,7 +50,7 @@ export function readingWords(reading: RoomReading): string[] {
   return [
     reading.temperature === undefined ? '' : `${String(reading.temperature)}°`,
     reading.humidity === undefined ? '' : `${String(reading.humidity)}%`,
-    reading.motion === undefined ? '' : reading.motion ? 'Motion seen' : 'Motion clear',
+    reading.motion === undefined ? '' : motionWords(reading.motion),
   ].filter((word) => word !== '');
 }
 

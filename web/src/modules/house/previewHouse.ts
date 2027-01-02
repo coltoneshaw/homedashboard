@@ -46,8 +46,27 @@ export const previewHouse: House = {
       hasMap: false,
     },
   ],
-  switches: [],
-  sensors: [],
+  switches: [
+    {
+      id: 'p',
+      name: 'Coffee plug',
+      room: 'Kitchen',
+      roomId: 'kitchen',
+      isOn: true,
+      needsPin: true,
+    },
+  ],
+  sensors: [
+    {
+      id: 'k',
+      name: 'Kitchen temperature',
+      room: 'Kitchen',
+      roomId: 'kitchen',
+      what: 'temperature',
+      value: '70',
+      unit: '°F',
+    },
+  ],
   signals: {
     doors: [{ id: 'd', name: 'Front door', isLocked: true, needsPin: true }],
     garage: { id: 'g', isOpen: false, needsPin: true },
@@ -67,6 +86,7 @@ export const previewActions: HouseActions = {
   refusal: undefined,
   setLight: () => undefined,
   setRoom: () => undefined,
+  setSwitch: () => undefined,
   runScene: () => undefined,
   changeSpeaker: () => undefined,
   setDoor: () => undefined,
