@@ -44,6 +44,10 @@ export interface ThingItem {
   */
   canRemove?: boolean;
   /**
+  The reader may not tick it: the server says so. Left out, it can be ticked.
+  */
+  canTick?: boolean;
+  /**
   What it costs, as the server wrote it ("$24.00"), at the far end of the row.
   */
   price?: string;
@@ -221,6 +225,7 @@ export function ThingList({
         isDone={item.isDone}
         size="lg"
         isOneLine={isOneLine}
+        isLocked={item.canTick === false}
         isTwoLines={!isOneLine && !isBare && !isWhole}
         onChange={(isDone) => {
           onToggle(item.id, isDone);

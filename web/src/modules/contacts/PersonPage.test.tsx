@@ -120,6 +120,27 @@ describe('PersonPage', () => {
     });
   });
 
+  it('draws gift ideas read-only for a reader who may not change them', async () => {
+    renderModule(contactsModule, {
+      at: '/people/1',
+      who: 'kid',
+      api: {
+        'GET /contacts/{id}': () => ({ ...rose, giftListId: 9 }),
+        'GET /lists/{id}': () =>
+          listDetail({
+            id: 9,
+            items: [listItem({ id: 1, name: 'Tea tin', canTick: false, canRemove: false })],
+          }),
+      },
+    });
+    expect(await screen.findByText('Tea tin')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove Tea tin' })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Tea tin/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
   it('shows why a call was not saved', async () => {
     renderModule(contactsModule, {
       at: '/people/1',

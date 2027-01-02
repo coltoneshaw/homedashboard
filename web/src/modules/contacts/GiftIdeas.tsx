@@ -21,6 +21,7 @@ function thingOf(item: ListDetail['items'][number]): ThingItem {
     name: item.name,
     isDone: item.isDone,
     canRemove: item.canRemove,
+    canTick: item.canTick,
     ...(item.doneOn !== undefined && { detail: `Given ${shortDay(item.doneOn)}` }),
   };
 }
