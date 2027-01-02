@@ -1,0 +1,33 @@
+{{- if and .Values.ingress.enabled (eq .Values.ingress.kind "Ingress") }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "hd.name" . }}
+  labels:
+    {{- include "hd.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  tls:
+    # No secretName: the controller's default certificate.
+    - hosts: [{{ include "hd.host" . | quote }}]
+      {{- with .Values.ingress.tlsSecret }}
+      secretName: {{ . }}
+      {{- end }}
+  rules:
+    - host: {{ include "hd.host" . | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "hd.name" . }}
+                port:
+                  name: http
+{{- end }}

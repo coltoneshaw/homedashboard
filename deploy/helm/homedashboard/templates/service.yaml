@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "hd.name" . }}
+  labels:
+    {{- include "hd.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: {{ include "hd.name" . }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

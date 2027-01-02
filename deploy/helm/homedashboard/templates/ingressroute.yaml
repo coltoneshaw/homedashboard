@@ -1,0 +1,29 @@
+{{- if and .Values.ingress.enabled (eq .Values.ingress.kind "IngressRoute") }}
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "hd.name" . }}
+  labels:
+    {{- include "hd.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  entryPoints:
+    {{- toYaml .Values.ingress.ingressRoute.entryPoints | nindent 4 }}
+  routes:
+    - match: Host(`{{ include "hd.host" . }}`)
+      kind: Rule
+      services:
+        - name: {{ include "hd.name" . }}
+          port: 8080
+  tls:
+    {{- if .Values.ingress.tlsSecret }}
+    secretName: {{ .Values.ingress.tlsSecret }}
+    {{- else if .Values.ingress.ingressRoute.certResolver }}
+    certResolver: {{ .Values.ingress.ingressRoute.certResolver }}
+    {{- else }}
+    {}
+    {{- end }}
+{{- end }}

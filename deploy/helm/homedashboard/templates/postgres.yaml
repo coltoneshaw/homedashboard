@@ -1,0 +1,21 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ include "hd.db" . }}
+  labels:
+    {{- include "hd.labels" . | nindent 4 }}
+  annotations:
+    # helm uninstall leaves the database and its volumes. README.md,
+    # "Uninstall", has the command that really removes them.
+    helm.sh/resource-policy: keep
+spec:
+  instances: {{ .Values.postgres.instances }}
+  # Postgres 19 needs CloudNativePG 1.30.3 or later.
+  imageName: {{ .Values.postgres.image }}
+  bootstrap:
+    initdb:
+      database: homedashboard
+      owner: homedashboard
+  storage:
+    storageClass: {{ required "postgres.storage.className is required: a storage class made for a database (kubectl get storageclass), not network file storage" .Values.postgres.storage.className }}
+    size: {{ .Values.postgres.storage.size }}

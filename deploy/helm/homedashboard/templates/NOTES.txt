@@ -1,0 +1,17 @@
+homedashboard {{ .Values.image.tag }} in namespace {{ .Release.Namespace }}.
+
+Check next:
+  kubectl -n {{ .Release.Namespace }} get cluster,pods
+  kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ include "hd.name" . }} --timeout=300s
+  curl {{ .Values.publicUrl }}/api/v1/health
+
+First start: the setup code is in the log.
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "hd.name" . }} -c app | grep 'Setup code'
+
+Keep the seal key from Secret {{ .Values.secrets.integrations }} in a password manager. It cannot be made again.
+
+helm uninstall keeps the database {{ include "hd.db" . }} and its volumes. The chart's README, "Uninstall", says how to really remove them.
+{{- if not .Values.backup.enabled }}
+
+The nightly dump is off (backup.enabled).
+{{- end }}
