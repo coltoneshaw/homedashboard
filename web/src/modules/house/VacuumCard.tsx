@@ -65,7 +65,7 @@ export function VacuumCard({ vacuum, isBusy, refusal, onRun }: VacuumCardPropert
   return (
     <Stack gap="sm" flex={1}>
       <FailCallout error={refusal} />
-      <Stack gap={2}>
+      <Stack gap={0}>
         <Text kind="strong" tone={vacuum.state === 'error' ? 'attention' : 'plain'}>
           {stateWords[vacuum.state]}
           {vacuum.needsPin ? <NeedsPin /> : null}
