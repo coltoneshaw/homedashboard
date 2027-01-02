@@ -26,3 +26,22 @@ func TestHoldsAmount(t *testing.T) {
 		}
 	}
 }
+
+func TestHoldsValue(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, text string
+		want       bool
+	}{
+		{"alone", `9876`, true},
+		{"quoted", `"9876"`, true},
+		{"after equals", `amount=9876 ok`, true},
+		{"inside hex", `id=a1b9876c`, false},
+		{"inside a longer number", `took 19876000ns`, false},
+		{"other number", `id=1234`, false},
+	} {
+		if got := HoldsValue(tc.text, "9876"); got != tc.want {
+			t.Errorf("%s: HoldsValue(%q) = %v, want %v", tc.name, tc.text, got, tc.want)
+		}
+	}
+}

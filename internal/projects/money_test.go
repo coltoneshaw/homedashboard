@@ -108,7 +108,7 @@ func TestABudgetLinkIsAParentsAlone(t *testing.T) {
 				t.Errorf("a link changed what they read:\n%s\n%s", after, before[i])
 			}
 			for _, leak := range []string{"kitchen", "Kitchen", "money", "9876", "1234"} {
-				if bytes.Contains(after, []byte(leak)) {
+				if leaks(string(after), leak) {
 					t.Errorf("their list holds %q: %s", leak, after)
 				}
 			}
@@ -120,7 +120,7 @@ func TestABudgetLinkIsAParentsAlone(t *testing.T) {
 					t.Fatal(err)
 				}
 				for _, leak := range []string{"Kitchen", "9876", "1234"} {
-					if bytes.Contains(body, []byte(leak)) {
+					if leaks(string(body), leak) {
 						t.Errorf("%s refusal holds %q: %s", method, leak, body)
 					}
 				}
@@ -187,8 +187,18 @@ func TestAGoneCategoryIsShownToBeCleared(t *testing.T) {
 	apitest.WantStatus(t, moneyDo(t, w.parent, http.MethodPut, q.ID, "trip"), http.StatusConflict)
 	apitest.WantStatus(t, moneyDo(t, w.parent, http.MethodDelete, q.ID, "kitchen"), http.StatusConflict)
 	for _, leak := range []string{"Kitchen", "Trip fund", "9876", "1234"} {
-		if s := logged.String(); strings.Contains(s, leak) {
+		if s := logged.String(); leaks(s, leak) {
 			t.Errorf("a log line holds %q: %s", leak, s)
 		}
 	}
+}
+
+// leaks reports whether text holds leak. The names are plain substring
+// checks; a number must stand on its own, because a log is full of hex ids
+// and nanosecond counts where four digits turn up by chance.
+func leaks(text, leak string) bool {
+	if strings.Trim(leak, "0123456789") == "" {
+		return apitest.HoldsValue(text, leak)
+	}
+	return strings.Contains(text, leak)
 }
