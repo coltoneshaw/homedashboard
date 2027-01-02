@@ -80,7 +80,9 @@ export function VacuumCard({ vacuum, isBusy, refusal, onRun }: VacuumCardPropert
           <Button
             key={action}
             kind={fit.main === action ? 'primary' : 'quiet'}
-            className={classes['button']}
+            className={
+              action === 'home' ? `${classes['button']} ${classes['wide']}` : classes['button']
+            }
             disabled={!fit.ok.includes(action) || isBusy}
             leftSection={<Icon of={icon} size="sm" />}
             onClick={() => {

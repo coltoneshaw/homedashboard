@@ -5,3 +5,8 @@
   border-color: transparent;
   opacity: 0.55;
 }
+
+/* Send home has the longest words: it takes the whole row. */
+.wide {
+  grid-column: 1 / -1;
+}
