@@ -370,7 +370,7 @@ func (k ListsKit) kind(ctx context.Context, key string) (home.ListKind, bool, er
 var errNoList = fmt.Errorf("kit: list: %w", store.ErrNotFound)
 
 // view is a list as the reader sees it, or errNoList.
-func (k ListsKit) view(ctx context.Context, sight Sight, l *store.List, left int) (ListView, error) {
+func (k ListsKit) view(ctx context.Context, sight Sight, held map[string]bool, l *store.List, left int) (ListView, error) {
 	if l.ArchivedAt != nil {
 		return ListView{}, errNoList
 	}
@@ -381,7 +381,7 @@ func (k ListsKit) view(ctx context.Context, sight Sight, l *store.List, left int
 	if !ok {
 		return ListView{}, errNoList
 	}
-	if open, chain := listSight(l, &kind); !sight.Can(open, chain...) {
+	if !listSees(sight, l, &kind, held) {
 		return ListView{}, errNoList
 	}
 	return ListView{List: *l, Kind: kind, CanAdd: mayAdd(ctx, l) == nil, CanEdit: auth.From(ctx).Parent() && !kind.ModuleManaged, Left: left}, nil
@@ -404,7 +404,7 @@ func (k ListsKit) get(ctx context.Context, id int64) (ListView, error) {
 	if err != nil {
 		return ListView{}, fmt.Errorf("kit: list %d: %w", id, err)
 	}
-	v, err := k.view(ctx, sight, &l, left)
+	v, err := k.view(ctx, sight, k.heldSeen(ctx, []store.List{l}), &l, left)
 	if err != nil || !v.CanEdit {
 		return v, err
 	}
@@ -467,7 +467,8 @@ func (k ListsKit) shownSince(kind *home.ListKind) time.Time {
 }
 
 // ByKind is the lists of a kind, or of every kind (""), the reader may see,
-// in their order. Archived lists are never in it.
+// in their order. Archived lists are never in it, nor a list of a kind that
+// stays held (home.ListKind.StaysHeld).
 func (k ListsKit) ByKind(ctx context.Context, kind string) ([]ListView, error) {
 	all, err := store.ListsOpen(ctx, k.d.DB, kind)
 	if err != nil {
@@ -481,14 +482,18 @@ func (k ListsKit) ByKind(ctx context.Context, kind string) ([]ListView, error) {
 	if err != nil {
 		return nil, err
 	}
+	held := k.heldSeen(ctx, all)
 	out := make([]ListView, 0, len(all))
 	for i := range all {
-		v, err := k.view(ctx, sight, &all[i], counts[all[i].ID])
+		v, err := k.view(ctx, sight, held, &all[i], counts[all[i].ID])
 		if errors.Is(err, store.ErrNotFound) {
 			continue
 		}
 		if err != nil {
 			return nil, err
+		}
+		if v.Kind.StaysHeld {
+			continue
 		}
 		out = append(out, v)
 	}
@@ -1234,7 +1239,11 @@ func (k ListsKit) audience(ctx context.Context, l *store.List) (Effective, error
 	if err != nil {
 		return Effective{}, fmt.Errorf("kit: list %d audience: %w", l.ID, err)
 	}
-	return Resolve(rulesByThing(held), open, chain...), nil
+	who := Resolve(rulesByThing(held), open, chain...)
+	if k.heldForParents(ctx, l) {
+		who = Effective{Audience: store.AudienceParents}
+	}
+	return who, nil
 }
 
 // tellTo publishes a write to who, as audience read it. When it could not
@@ -1302,7 +1311,7 @@ var _ home.TileSeer = ListTiles{}
 func (ListTiles) NamingWidgets() []string { return []string{"lists.list"} }
 
 // HiddenTiles hides a list tile whose list the reader may not open: gone,
-// archived, of a kind that is off, or hidden from them. It reads the lists
+// archived, of a kind that is off or stays held, or hidden from them. It reads the lists
 // in one query.
 func (t ListTiles) HiddenTiles(ctx context.Context, tiles []home.Tile) ([]bool, error) {
 	return home.HiddenByID(ctx, tiles, "listId", t.k.seen)
@@ -1319,6 +1328,7 @@ func (k ListsKit) seen(ctx context.Context, ids []int64) ([]int64, error) {
 	if err != nil {
 		return nil, fmt.Errorf("kit: seen lists: %w", err)
 	}
+	held := k.heldSeen(ctx, lists)
 	var out []int64
 	for i := range lists {
 		l := &lists[i]
@@ -1329,7 +1339,7 @@ func (k ListsKit) seen(ctx context.Context, ids []int64) ([]int64, error) {
 		if err != nil {
 			return nil, fmt.Errorf("kit: seen lists: %w", err)
 		}
-		if open, chain := listSight(l, &kind); ok && sight.Can(open, chain...) {
+		if ok && !kind.StaysHeld && listSees(sight, l, &kind, held) {
 			out = append(out, l.ID)
 		}
 	}

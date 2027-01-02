@@ -71,6 +71,13 @@ type ListKind struct {
 	// (kit.Lists MakeTx, ArchiveTx, BringBackTx), and Archive from the
 	// platform's routes refuses it, a parent included.
 	ModuleManaged bool
+	// StaysHeld says a list of the kind stays with the thing it is held
+	// under (MakeList.Under): it is read and changed only from its
+	// holder's screen, so it is never among the household's lists: not in
+	// GET /lists, a list tile or its picker, nor Today. Needs
+	// ModuleManaged. A project's lists do not stay held and show
+	// everywhere a list does.
+	StaysHeld bool
 	// Single says the kind has one open list at most: the list is made
 	// is_single, and the schema refuses a second open one of the kind.
 	Single bool
@@ -131,6 +138,9 @@ func ValidListKind(module string, k *ListKind) string {
 	}
 	if k.Merges && k.Allows(ListPrice) {
 		return fmt.Sprintf("kind %q merges and has a price", k.Key)
+	}
+	if k.StaysHeld && !k.ModuleManaged {
+		return fmt.Sprintf("kind %q stays held but is not module managed", k.Key)
 	}
 	return validListKindBody(k)
 }

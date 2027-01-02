@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -211,6 +212,34 @@ func TestListsRoutesGivenRow(t *testing.T) {
 				apitest.WantStatus(t, apitest.Do(t, c, http.MethodDelete, itemPath(l.ID, given.ID)+"/done", nil), http.StatusNoContent)
 			}
 		})
+	}
+}
+
+// A ticked row says the day it was done in the household's zone (Chicago
+// here, so 03:30 UTC is still the day before), and an open row says none.
+func TestListsRoutesDoneOn(t *testing.T) {
+	t.Parallel()
+	w := newListsWorld(t)
+	w.ts.Clock.Set(time.Date(2027, time.March, 2, 3, 30, 0, 0, time.UTC))
+	done := w.add(t, w.parent, w.family.ID, wire.AddListItem{Name: "Milk"})
+	open := w.add(t, w.parent, w.family.ID, wire.AddListItem{Name: "Eggs"})
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodPut, itemPath(w.family.ID, done.ID)+"/done", nil), http.StatusNoContent)
+	got := apitest.Decode[wire.ListDetail](t, apitest.Do(t, w.parent, http.MethodGet, fmt.Sprintf("/api/v1/lists/%d", w.family.ID), nil))
+	want := map[int64]string{done.ID: "2027-03-01", open.ID: ""}
+	for _, it := range got.Items {
+		if it.DoneOn == nil {
+			it.DoneOn = new("")
+		}
+		if *it.DoneOn != want[it.ID] {
+			t.Errorf("%s doneOn %q, want %q", it.Name, *it.DoneOn, want[it.ID])
+		}
+	}
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodDelete, itemPath(w.family.ID, done.ID)+"/done", nil), http.StatusNoContent)
+	got = apitest.Decode[wire.ListDetail](t, apitest.Do(t, w.parent, http.MethodGet, fmt.Sprintf("/api/v1/lists/%d", w.family.ID), nil))
+	for _, it := range got.Items {
+		if it.DoneOn != nil {
+			t.Errorf("%s unticked says doneOn %q", it.Name, *it.DoneOn)
+		}
 	}
 }
 

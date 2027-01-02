@@ -536,3 +536,9 @@ func clearProjectMoney(ctx context.Context, q store.Querier, projectID int64, re
 	return store.ExecOne(ctx, q, fmt.Sprintf("clear project %d's budget category", projectID), `
 		DELETE FROM project_money WHERE project_id = $1 AND category_ref = $2`, projectID, ref)
 }
+
+// projectsAmong is which of ids are projects.
+func projectsAmong(ctx context.Context, q store.Querier, ids []int64) ([]int64, error) {
+	return store.QueryAll(ctx, q, "projects among", scanID,
+		`SELECT p.id FROM projects p WHERE p.id = ANY($1::bigint[]) ORDER BY p.id`, ids)
+}

@@ -3,10 +3,12 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -111,9 +113,13 @@ func (s *Server) getList(ctx context.Context, in *listID) (*listDetailOutput, er
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	local, err := home.LocalNow(ctx, s.home)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	out := wire.ListDetail{ListSummary: toWireListSummary(&v), Items: make([]wire.ListItem, 0, len(items))}
 	for i := range items {
-		out.Items = append(out.Items, toWireListItem(ctx, &v.List, &items[i]))
+		out.Items = append(out.Items, toWireListItem(ctx, local.Loc, &v.List, &items[i]))
 	}
 	return &listDetailOutput{Body: out}, nil
 }
@@ -267,7 +273,11 @@ func (s *Server) listItemAnswer(ctx context.Context, id int64, status int, it *s
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &listItemOutput{Status: status, Body: toWireListItem(ctx, &v.List, it)}, nil
+	local, err := home.LocalNow(ctx, s.home)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &listItemOutput{Status: status, Body: toWireListItem(ctx, local.Loc, &v.List, it)}, nil
 }
 
 func (s *Server) tickListItem(ctx context.Context, in *listItemID) (*struct{}, error) {
@@ -325,7 +335,9 @@ func toWireListSummary(v *kit.ListView) wire.ListSummary {
 	return out
 }
 
-func toWireListItem(ctx context.Context, l *store.List, it *store.ListItem) wire.ListItem {
+// toWireListItem is a row for the reader; loc is the household's zone,
+// which says on what day a ticked row was done.
+func toWireListItem(ctx context.Context, loc *time.Location, l *store.List, it *store.ListItem) wire.ListItem {
 	out := wire.ListItem{
 		ID: it.ID, Name: it.Name, Note: nonEmpty(it.Note), Unit: nonEmpty(it.Unit), Label: nonEmpty(it.Label),
 		IsDone: it.TickedAt != nil, CanTick: kit.CanTick(ctx, l, it), CanRemove: kit.CanRemove(ctx, it),
@@ -340,6 +352,9 @@ func toWireListItem(ctx context.Context, l *store.List, it *store.ListItem) wire
 	out.PriceCents = it.PriceCents
 	out.AddedBy = nonZero(it.AddedBy)
 	out.TickedBy = nonZero(it.TickedBy)
+	if it.TickedAt != nil {
+		out.DoneOn = kit.Ptr(dates.In(*it.TickedAt, loc).String())
+	}
 	return out
 }
 

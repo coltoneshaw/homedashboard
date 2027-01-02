@@ -354,7 +354,7 @@ func TestEverySourceInterfaceIsGated(t *testing.T) {
 	t.Parallel()
 	gated := []string{
 		"TodoSource", "EventSource", "DaySource", "DateContributor", "WeatherSource",
-		"DinnerSource", "DinnerPlanner", "ChoreSource", "YearSource", "QuietHours", "Visibles", "GoalUser", "GoalSeer", "MoneySeer", "TileSeer",
+		"DinnerSource", "DinnerPlanner", "ChoreSource", "YearSource", "QuietHours", "Visibles", "GoalUser", "GoalSeer", "MoneySeer", "TileSeer", "HeldSeer",
 	}
 	declared := map[string]string{
 		"DayBound":    "names topics once; a topic of an off module refreshes nothing",

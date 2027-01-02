@@ -121,6 +121,13 @@ func (g gate) goalSeer(v home.GoalSeer) home.GoalSeer {
 	return gatedGoalSeer{g, v}
 }
 
+func (g gate) heldSeer(v home.HeldSeer) home.HeldSeer {
+	if g.core {
+		return v
+	}
+	return gatedHeldSeer{g, v}
+}
+
 func (g gate) tileSeer(v home.TileSeer) home.TileSeer {
 	if g.core {
 		return v
@@ -363,6 +370,28 @@ func (g gatedGoalSeer) SeenGoals(ctx context.Context, seriesIDs []int64) ([]int6
 		return nil, err
 	}
 	return g.inner.SeenGoals(ctx, seriesIDs)
+}
+
+type gatedHeldSeer struct {
+	gate
+	inner home.HeldSeer
+}
+
+// SeenHeld is none for a module that is off: what it holds is on no screen.
+func (g gatedHeldSeer) SeenHeld(ctx context.Context, unders []string) ([]string, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return nil, err
+	}
+	return g.inner.SeenHeld(ctx, unders)
+}
+
+// HeldForParents is true for a module that is off, or on an error: a
+// list under it is told to the parents alone.
+func (g gatedHeldSeer) HeldForParents(ctx context.Context, under string) (bool, error) {
+	if off, err := g.off(ctx); off || err != nil {
+		return true, err
+	}
+	return g.inner.HeldForParents(ctx, under)
 }
 
 type gatedTileSeer struct {
