@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.25.0](https://github.com/coltoneshaw/homedashboard/compare/v0.24.0...v0.25.0) (2027-01-02)
+
+
+### Features
+
+* a Helm chart for the Kubernetes install ([#1755](https://github.com/coltoneshaw/homedashboard/issues/1755)) ([b634081](https://github.com/coltoneshaw/homedashboard/commit/b6340816975aacf5ee4d47e8b3afb977abc4f8e4))
+* a token for Home Assistant alone (server) ([#1749](https://github.com/coltoneshaw/homedashboard/issues/1749)) ([2ffd478](https://github.com/coltoneshaw/homedashboard/commit/2ffd4788569a606c814937defa4bdf35f3696eba))
+* homedashboard seal check proves a restore opens with the saved key ([#1752](https://github.com/coltoneshaw/homedashboard/issues/1752)) ([1aaefff](https://github.com/coltoneshaw/homedashboard/commit/1aaefffce27a2168b1f0a44acd9897bd28bd214a))
+* nightly backups and a proven restore for Compose and Kubernetes ([#1753](https://github.com/coltoneshaw/homedashboard/issues/1753)) ([a4f230a](https://github.com/coltoneshaw/homedashboard/commit/a4f230aef5ecf1fa84f79fa2a834bea4c03b111e))
+* switches and sensors on House (screen) ([#1750](https://github.com/coltoneshaw/homedashboard/issues/1750)) ([0e5397f](https://github.com/coltoneshaw/homedashboard/commit/0e5397fdbf06d420d61fcfe49f8e7fe54e4e30a5))
+* switches and sensors on House (server) ([#1744](https://github.com/coltoneshaw/homedashboard/issues/1744)) ([0408193](https://github.com/coltoneshaw/homedashboard/commit/04081930ccf57c3d10af80bb4db61a06247d53d5))
+* the Home Assistant link's messages as types ([#1748](https://github.com/coltoneshaw/homedashboard/issues/1748)) ([16a82da](https://github.com/coltoneshaw/homedashboard/commit/16a82da56a886f52228f8d1895d95bed8d26ac3e))
+* the Home Assistant link's status for Admin (server) ([#1756](https://github.com/coltoneshaw/homedashboard/issues/1756)) ([0555cd0](https://github.com/coltoneshaw/homedashboard/commit/0555cd0a3223492a6d39045bcbbca093d89caaed))
+
+
+### Fixes
+
+* clearing a switch's PIN takes the PIN every time ([#1746](https://github.com/coltoneshaw/homedashboard/issues/1746)) ([09107c2](https://github.com/coltoneshaw/homedashboard/commit/09107c23e7a252545b65c930aaa61beeaba9edef))
+* read a large or odd Home Assistant house, keep unreachable things ([#1737](https://github.com/coltoneshaw/homedashboard/issues/1737)) ([b4a526a](https://github.com/coltoneshaw/homedashboard/commit/b4a526aaf60fe3e91f7f57a228a1d2041dc70041))
+* revoking a token closes its open event stream ([#1740](https://github.com/coltoneshaw/homedashboard/issues/1740)) ([7ac8e1b](https://github.com/coltoneshaw/homedashboard/commit/7ac8e1b12d7658f4246b070895b2ca7b35ec8d8c))
+* the chart's nightly dump keeps the password out of arguments and reads the dump back ([#1762](https://github.com/coltoneshaw/homedashboard/issues/1762)) ([6fbb24c](https://github.com/coltoneshaw/homedashboard/commit/6fbb24c24f80e883880bb1ca6097a102972c9a9a))
+* the Kubernetes Postgres image exists and is pinned ([#1743](https://github.com/coltoneshaw/homedashboard/issues/1743)) ([bdd3e3f](https://github.com/coltoneshaw/homedashboard/commit/bdd3e3fca369c88abccd7b4bed3aa9fe9d087aff))
+* the setup code says when it ends without a zone ([#1742](https://github.com/coltoneshaw/homedashboard/issues/1742)) ([2f50976](https://github.com/coltoneshaw/homedashboard/commit/2f509764a8d059681af780acc5110ec6e7a59bc4))
+
+
+### Docs
+
+* docs/api.md section 3 and docs/house-link.md (what is built). ([2ffd478](https://github.com/coltoneshaw/homedashboard/commit/2ffd4788569a606c814937defa4bdf35f3696eba))
+* one install page from start to finish, the Compose half ([#1757](https://github.com/coltoneshaw/homedashboard/issues/1757)) ([fd45d3d](https://github.com/coltoneshaw/homedashboard/commit/fd45d3dce352d3e736f48e41ea4222defe3ce343))
+* plain http lines, APP_PORT and the seal check release in the install page ([#1760](https://github.com/coltoneshaw/homedashboard/issues/1760)) ([16384e2](https://github.com/coltoneshaw/homedashboard/commit/16384e25d718a7fa197adb3b41c62cdf606acea9))
+* the Home Assistant link, written down before it is built ([#1738](https://github.com/coltoneshaw/homedashboard/issues/1738)) ([9f3e189](https://github.com/coltoneshaw/homedashboard/commit/9f3e18969f824d6ada5c5b70602b1882a2483aa4))
+
 ## [0.24.0](https://github.com/coltoneshaw/homedashboard/compare/v0.23.1...v0.24.0) (2027-01-02)
 
 
