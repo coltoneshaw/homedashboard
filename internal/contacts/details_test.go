@@ -41,10 +41,13 @@ func rawBody(t *testing.T, resp *http.Response) string {
 	return string(b)
 }
 
-// leaks names what of the private part text carries: the details key or
-// any of the values.
+// leaks names what of the private part text carries: the details or touch
+// key, or any of the values.
 func leaks(text string) []string {
 	var out []string
+	if strings.Contains(text, `"touch"`) {
+		out = append(out, "the touch key")
+	}
 	if strings.Contains(text, `"details"`) {
 		out = append(out, "the details key")
 	}

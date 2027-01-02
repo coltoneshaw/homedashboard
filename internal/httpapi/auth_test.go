@@ -238,6 +238,8 @@ func forbiddenInHandler(operationID string, p auth.Principal) bool {
 		// A contact's private part is for a parent signed in as a person: a
 		// token of any scope never reads or writes it (docs/people.md).
 		operationID == "set-people-contact-details" && p.Kind == auth.KindService ||
+		operationID == "add-people-contact-touch" && p.Kind == auth.KindService ||
+		operationID == "remove-people-contact-touch" && p.Kind == auth.KindService ||
 		// Notices on a phone are stopped by a person signed in on it.
 		operationID == "unsubscribe-push" && p.Kind != auth.KindPIN
 }

@@ -14,13 +14,26 @@ When `relatedTo` and `asTheir` are both set, the server writes `who` as "<first 
 
 A phone (up to 40), an email (up to 200, shaped like one), an address (up to 300) and notes (up to 2000) live in their own table, `contact_details`, so no ordinary read of `contacts` can select them. They go to a parent signed in as a person (PIN or sign-in proxy) and to nobody else: only in `GET /contacts/{id}` and the answers of that parent's writes, as `details`. For a kid, the bare wall, a locked wall and a token of any scope, admin included, the key is absent, not empty. `GET /contacts` never sends it. The values are never in a log line, an Admin log line, an event, a notice, a push line, the calendar, Today, or anything Talk or Read to me can read: a save records "<name>: details changed" and no value, and a test checks the log, the events, Admin's log and the notices for each stored value.
 
+## Keeping in touch
+
+A parent may set how often they mean to call or see a contact, every 1 to 52 weeks (`contacts.every_weeks`), and log each call or visit (`contact_touches`: the contact, `call` or `visit`, the day, and which parent logged it). A call and a visit count the same. The part follows the private part's rule exactly: it goes to a parent signed in as a person, as `touch`, only in `GET /contacts/{id}` and the answers of that parent's writes, and to nobody else; a token of any scope is refused its writes.
+
+- `everyWeeks` is absent when no rhythm is set.
+- `lastCalled` and `lastSaw` are the newest call and the newest visit.
+- `isLate` is true when a rhythm is set and the newest call or visit is more than that many weeks old, or there is none. It is never true without a rhythm, and being late raises no notice.
+- `weeks` is always 26 weeks, oldest first, the last this week. A week starts on Monday, the week the rest of the house uses (`dates.Monday`), counted from the server's today in the household's zone. A week is marked when it holds a call or a visit.
+- `log` is the calls and visits, newest first, the latest 50. `by` is absent once the parent who logged it is removed (the row stays, `by_id` is set to null).
+
+A day is never in the future and not more than five years back (422). Removing a contact removes its log. The record says "<name>: called", "<name>: saw" or "<name>: called, taken back" and no day; Admin's log is for parents only. No day, kind or rhythm is in an event, a notice, the list, the calendar, Today, or anything read aloud.
+
 ## Routes
 
 - `GET /contacts`: the contacts the reader may see, soonest next date first.
 - `GET /contacts/{id}`: one contact, 404 when the reader may not see it.
 - `POST /contacts`, `PATCH /contacts/{id}`, `PUT /contacts/{id}/dates` (the whole list in one save) and `DELETE /contacts/{id}`: a parent only. Each tells `contacts`, `calendar` and `today`, and records a line by name (Added, Changed or Renamed, Saved dates, Removed).
-- `PATCH /contacts/{id}` keeps what it is not sent; each optional field has a clear flag (`clearWho`, `clearGroup`, `clearRelatedTo`, `clearAsTheir`, `clearLikes`, `clearAllergies`), and an empty string clears too. A field and its clear flag together answer 422. `relatedTo` of someone not active in the household answers 422.
+- `PATCH /contacts/{id}` keeps what it is not sent; each optional field has a clear flag (`clearWho`, `clearGroup`, `clearRelatedTo`, `clearAsTheir`, `clearLikes`, `clearAllergies`, `clearEveryWeeks`), and an empty string clears too. `everyWeeks` and `clearEveryWeeks` are for a parent signed in as a person only (403 for a service token). A field and its clear flag together answer 422. `relatedTo` of someone not active in the household answers 422.
 - `PUT /contacts/{id}/details`: a parent signed in as a person only (a service token of any scope gets 403). The whole part in one save; an empty field clears it and an empty body clears them all. Tells `contacts`.
+- `POST /contacts/{id}/touches` (`{kind, day?}`, day today when left out) and `DELETE /contacts/{id}/touches/{touchId}`: a parent signed in as a person only (403 for a service token). Each answers the contact with its `touch` part and tells `contacts`. A touch that is not this contact's is 404.
 
 ## The next date
 

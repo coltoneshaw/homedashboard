@@ -177,6 +177,7 @@ import type {
   PeopleContactList,
   PeopleDatesInput,
   PeopleDetailsInput,
+  PeopleTouchInput,
   PersonDay,
   PersonDetail,
   PersonDetailList,
@@ -305,6 +306,8 @@ export interface Routes {
   'PATCH /contacts/{id}': { path: { id: number }; body: PeopleContactChange; response: PeopleContact };
   'PUT /contacts/{id}/dates': { path: { id: number }; body: PeopleDatesInput; response: PeopleContact };
   'PUT /contacts/{id}/details': { path: { id: number }; body: PeopleDetailsInput; response: PeopleContact };
+  'POST /contacts/{id}/touches': { path: { id: number }; body: PeopleTouchInput; response: PeopleContact };
+  'DELETE /contacts/{id}/touches/{touchId}': { path: { id: number; touchId: number }; response: PeopleContact };
   'GET /devices': { response: DeviceList };
   'POST /devices': { body: DeviceInput; response: DeviceCreated };
   'POST /devices/claims': { body: DeviceClaimInput; response: Device };
@@ -611,6 +614,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PATCH /contacts/{id}': ['contacts', 'calendar', 'today'],
   'PUT /contacts/{id}/dates': ['contacts', 'calendar', 'today'],
   'PUT /contacts/{id}/details': ['contacts'],
+  'POST /contacts/{id}/touches': ['contacts'],
+  'DELETE /contacts/{id}/touches/{touchId}': ['contacts'],
   'POST /devices': ['devices'],
   'POST /devices/claims': ['devices'],
   'DELETE /devices/{id}': ['devices', 'session', 'push'],

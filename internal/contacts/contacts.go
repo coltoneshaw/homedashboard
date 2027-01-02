@@ -88,8 +88,8 @@ func (s *Service) Routes(api huma.API) {
 			"parent has kept People to the parents.")), s.list)
 	huma.Register(api, kit.Op("get-people-contact", http.MethodGet, "/contacts/{id}",
 		"One contact with its dates", "People", auth.CapWall,
-		kit.Describe("404 when the reader may not see it. details is sent to a parent signed in as a person only, and "+
-			"is absent for anyone else.")), s.get)
+		kit.Describe("404 when the reader may not see it. details and touch are sent to a parent signed in as a person "+
+			"only, and are absent for anyone else.")), s.get)
 	huma.Register(api, kit.Op("add-people-contact", http.MethodPost, "/contacts",
 		"Add a contact", "People", auth.CapParent, kit.Status(http.StatusCreated),
 		kit.Describe("Parents only. 422 for a label on a birthday or an anniversary, an other date without one, a day "+
@@ -97,7 +97,8 @@ func (s *Service) Routes(api huma.API) {
 		kit.Tells(eventAdded, ID, "calendar", "today")), s.add)
 	huma.Register(api, kit.Op("change-people-contact", http.MethodPatch, "/contacts/{id}",
 		"Rename a contact, change its line or who sees it", "People", auth.CapParent,
-		kit.Describe("Parents only. 422 for a clear flag beside its field, or relatedTo that is not an active person of "+
+		kit.Describe("Parents only; everyWeeks and clearEveryWeeks a parent signed in as a person only (403 for a "+
+			"service token). 422 for a clear flag beside its field, or relatedTo that is not an active person of "+
 			"the household."),
 		kit.Tells(eventChanged, ID, "calendar", "today")), s.change)
 	huma.Register(api, kit.Op("set-people-contact-dates", http.MethodPut, "/contacts/{id}/dates",
@@ -113,6 +114,7 @@ func (s *Service) Routes(api huma.API) {
 		"Remove a contact and its dates", "People", auth.CapParent, kit.Status(http.StatusNoContent),
 		kit.Describe("Parents only."),
 		kit.Tells(eventRemoved, ID, "calendar", "today")), s.remove)
+	s.touchRoutes(api)
 }
 
 type listOutput struct {
@@ -210,6 +212,9 @@ func (s *Service) read(ctx context.Context, q store.Querier, id int64) (*contact
 			return nil, err
 		}
 		out.Body.Details = &wire.PeopleDetails{Phone: d.phone, Email: d.email, Address: d.address, Notes: d.notes}
+		if out.Body.Touch, err = getTouch(ctx, q, id, local.Today); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -383,6 +388,13 @@ func (s *Service) change(ctx context.Context, in *changeInput) (*contactOutput, 
 			return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("Send "+c.name+" or its clear flag, not both."))
 		}
 	}
+	if b.EveryWeeks != nil && b.ClearEveryWeeks {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("Send everyWeeks or its clear flag, not both."))
+	}
+	touchesRhythm := b.EveryWeeks != nil || b.ClearEveryWeeks
+	if touchesRhythm && !seesDetails(auth.From(ctx)) {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.Forbidden("Only a parent can change this."))
+	}
 	if err := s.household(ctx, b.RelatedTo); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -404,6 +416,11 @@ func (s *Service) change(ctx context.Context, in *changeInput) (*contactOutput, 
 		}
 		if err := updateContact(ctx, tx, in.ID, &ch, s.deps.Clock.Now()); err != nil {
 			return err
+		}
+		if touchesRhythm {
+			if err := setEveryWeeks(ctx, tx, in.ID, b.EveryWeeks, s.deps.Clock.Now()); err != nil {
+				return err
+			}
 		}
 		out, err = s.read(ctx, tx, in.ID)
 		return err

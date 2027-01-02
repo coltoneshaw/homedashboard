@@ -36,6 +36,52 @@ type PeopleContact struct {
 	// GET /contacts/{id} and the answers of a parent's writes; for anyone
 	// else the key is absent, never empty. Never in GET /contacts.
 	Details *PeopleDetails `json:"details,omitempty"`
+	// Touch is keeping in touch: the rhythm, the marks and the log. It
+	// follows the rule of Details: a parent signed in as a person alone,
+	// only by GET /contacts/{id} and the answers of their writes.
+	Touch *PeopleTouch `json:"touch,omitempty"`
+}
+
+// PeopleTouch is how the family keeps in touch with a contact, for the
+// parents alone.
+type PeopleTouch struct {
+	// EveryWeeks is how often they mean to call or visit, absent when no
+	// rhythm is set.
+	EveryWeeks *int `json:"everyWeeks,omitempty" minimum:"1" maximum:"52"`
+	// LastCalled and LastSaw are the newest call and visit, YYYY-MM-DD.
+	LastCalled *string `json:"lastCalled,omitempty" format:"date"`
+	LastSaw    *string `json:"lastSaw,omitempty" format:"date"`
+	// IsLate is true when a rhythm is set and the newest call or visit,
+	// or none at all, is older than it.
+	IsLate bool `json:"isLate"`
+	// Weeks is always 26, oldest first, the last this week.
+	Weeks []PeopleTouchWeek `json:"weeks"`
+	// Log is the calls and visits, newest first, the latest 50.
+	Log []PeopleTouchEntry `json:"log"`
+}
+
+// PeopleTouchWeek is one week of the marks.
+type PeopleTouchWeek struct {
+	// Start is the week's Monday in the household's zone.
+	Start     string `json:"start" format:"date"`
+	IsTouched bool   `json:"isTouched"`
+}
+
+// PeopleTouchEntry is one call or visit.
+type PeopleTouchEntry struct {
+	ID   int64  `json:"id"`
+	Kind string `json:"kind" enum:"call,visit" tstype:"'call' | 'visit'"`
+	Day  string `json:"day" format:"date"`
+	// By is the parent who logged it, absent once they are removed.
+	By *int64 `json:"by,omitempty"`
+}
+
+// PeopleTouchInput logs a call or a visit.
+type PeopleTouchInput struct {
+	Kind string `json:"kind" enum:"call,visit" tstype:"'call' | 'visit'"`
+	// Day is when, today when left out. Never in the future, and not more
+	// than five years back.
+	Day *string `json:"day,omitempty" format:"date"`
 }
 
 // PeopleDetails is a contact's private part, for the parents alone. A
@@ -132,6 +178,10 @@ type PeopleContactChange struct {
 	ClearLikes     bool    `json:"clearLikes,omitempty"`
 	Allergies      *string `json:"allergies,omitempty" minLength:"1" maxLength:"200"`
 	ClearAllergies bool    `json:"clearAllergies,omitempty"`
+	// EveryWeeks sets the rhythm of keeping in touch; a parent signed in as
+	// a person only, as the private part.
+	EveryWeeks      *int `json:"everyWeeks,omitempty" minimum:"1" maximum:"52"`
+	ClearEveryWeeks bool `json:"clearEveryWeeks,omitempty"`
 }
 
 // PeopleDatesInput is the body of PUT /api/v1/contacts/{id}/dates:

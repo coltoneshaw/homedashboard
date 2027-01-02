@@ -71,12 +71,48 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 				if err := saveDetails(ctx, tx, id, &rose, env.Clock.Now()); err != nil {
 					return err
 				}
+				if err := seedTouches(ctx, tx, env, id); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("contacts: seed: %w", err)
+	}
+	return nil
+}
+
+// seedTouches gives Grandma Rose a rhythm of every four weeks and half a
+// year of calls and visits from both parents, the newest nine days ago.
+func seedTouches(ctx context.Context, tx store.Tx, env *seed.Env, id int64) error {
+	every := 4
+	if err := setEveryWeeks(ctx, tx, id, &every, env.Clock.Now()); err != nil {
+		return err
+	}
+	jo, alex := env.P("Jo"), env.P("Alex")
+	for _, t := range []struct {
+		daysAgo int
+		kind    string
+		by      int64
+	}{
+		{9, "call", jo},
+		{19, "call", alex},
+		{33, "visit", jo},
+		{41, "call", jo},
+		{55, "call", alex},
+		{70, "visit", alex},
+		{84, "call", jo},
+		{100, "call", jo},
+		{118, "visit", jo},
+		{131, "call", alex},
+		{150, "call", jo},
+		{172, "call", alex},
+	} {
+		if err := insertTouch(ctx, tx, id, t.kind, env.Today.AddDays(-t.daysAgo), &t.by, env.Clock.Now()); err != nil {
+			return err
+		}
 	}
 	return nil
 }
