@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { peopleContact, peopleDate, peopleNextDate } from '@/test/wireFixtures';
+import type { PeopleContact } from '@/lib/wire';
 import { renderModule } from '@/test/renderModule';
 import { contactsModule } from './module';
 
@@ -25,7 +26,7 @@ const sam = peopleContact({
   next: peopleNextDate({ dateId: 3, date: '2027-01-02', daysAway: 0 }),
 });
 
-const show = (contacts: readonly unknown[]) =>
+const show = (contacts: PeopleContact[]) =>
   renderModule(contactsModule, {
     at: '/people',
     api: { 'GET /contacts': () => ({ contacts }) },

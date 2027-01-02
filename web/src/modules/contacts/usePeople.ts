@@ -12,7 +12,7 @@ reader may see them.
 */
 export function usePeople() {
   return useQuery({
-    queryKey: keys.list({ all: true }),
+    queryKey: keys.list(),
     queryFn: () => api('GET /contacts'),
     select: (answer) => answer.contacts,
   });

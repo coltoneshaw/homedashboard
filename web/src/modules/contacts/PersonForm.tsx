@@ -54,7 +54,7 @@ const fields: readonly FormField<Draft>[] = [
           label: String(index + 1),
         })),
       },
-      { kind: 'amount', key: 'year', label: 'Year' },
+      { kind: 'amount', key: 'year', label: 'Year', min: 1900, max: 2100 },
     ],
   },
   { kind: 'switch', key: 'isParentsOnly', label: 'Only parents see' },
