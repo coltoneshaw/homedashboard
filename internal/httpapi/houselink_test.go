@@ -27,14 +27,19 @@ func asHomeAssistant(t *testing.T, ts *testServer) *apitest.Client {
 	return ts.Anonymous().With("Authorization", "Bearer "+secret)
 }
 
-// The link's two routes do not exist yet (B3 and D bring them). This test
-// registers stand-ins at their exact method and path, with the capability
-// they will have, then walks every registered operation with the link token:
-// each answers 403 but those two.
+// The facts route does not exist yet (D brings it). This test registers a
+// stand-in at the exact method and path of each link route not yet there,
+// with the capability it will have, then walks every registered operation
+// with the link token: each answers 403 but those two. The link itself is
+// reached when its answer is not a refusal of the token; without the
+// upgrade headers it is not a websocket.
 func TestHomeAssistantTokenReachesOnlyItsRoutes(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
 	for _, r := range homeAssistantRoutes {
+		if pi := ts.Server.api.OpenAPI().Paths[r.path]; r.method == http.MethodGet && pi != nil && pi.Get != nil {
+			continue
+		}
 		huma.Register(ts.Server.api, kit.Op("stand-in"+strings.ReplaceAll(r.path, "/", "-"), r.method, r.path,
 			"A stand-in for a link route", "Test", auth.CapHomeAssistant),
 			func(context.Context, *struct{}) (*struct{}, error) { return nil, nil })
@@ -56,7 +61,8 @@ func TestHomeAssistantTokenReachesOnlyItsRoutes(t *testing.T) {
 		label := fmt.Sprintf("%s %s (%s)", o.method, o.path, o.op.OperationID)
 		if allowed {
 			reached++
-			if resp.StatusCode >= 300 {
+			if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden ||
+				resp.StatusCode == http.StatusNotFound || resp.StatusCode >= 500 {
 				t.Errorf("%s: status %d, want it reached", label, resp.StatusCode)
 			}
 			continue

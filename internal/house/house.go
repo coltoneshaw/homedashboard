@@ -65,11 +65,19 @@ type Service struct {
 	fetching   map[string]*flight
 	// fetch gets a camera's picture from Home Assistant; a test replaces it.
 	fetch func(ctx context.Context, h hub, key string) (kept, error)
+
+	// link is Home Assistant's link and what is kept of it (link.go), in
+	// memory only; linkTimes are its clocks, which a test shortens.
+	link      linkHolder
+	linkTimes linkTimes
 }
 
 // New builds the service.
 func New(deps home.Deps) *Service {
-	s := &Service{deps: deps, pictures: map[string]kept{}, fetching: map[string]*flight{}}
+	s := &Service{
+		deps: deps, pictures: map[string]kept{}, fetching: map[string]*flight{},
+		link: linkHolder{coolOff: map[int64]time.Time{}}, linkTimes: defaultLinkTimes,
+	}
 	s.fetch = s.fetchPicture
 	return s
 }

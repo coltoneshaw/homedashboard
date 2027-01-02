@@ -34,6 +34,7 @@ const (
 // the house; a change to a thing a parent marked asks for their PIN (pin.go).
 func (s *Service) Routes(api huma.API) {
 	s.registerRead(api)
+	s.registerLink(api)
 	const (
 		toldBack = "Answers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it " +
 			"took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. " +

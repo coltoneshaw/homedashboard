@@ -383,6 +383,7 @@ export interface Routes {
   'PUT /house/doors/{id}': { path: { id: string }; body: HouseLockInput; response: House };
   'PUT /house/garage': { body: HouseGarageInput; response: House };
   'PUT /house/lights/{id}': { path: { id: string }; body: HouseOnOff; response: House };
+  'GET /house/link': { response: void };
   'GET /house/link/status': { response: HouseLinkStatus };
   'DELETE /house/link/token': { response: void };
   'GET /house/link/token': { response: HouseLinkTokenState };

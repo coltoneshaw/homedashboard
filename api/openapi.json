@@ -23931,6 +23931,37 @@
         ]
       }
     },
+    "/house/link": {
+      "get": {
+        "description": "Needs the Home Assistant link token, and nothing else opens it.\n\nUpgraded to a websocket that Home Assistant's integration holds open (docs/house-link.md). 404 when House is off or no Home Assistant link token exists, before anything else is read. 400 for any query string, 403 for a Cookie or an Origin header, 401 for a missing or wrong bearer token, all before the upgrade. 429 for 60 seconds after the wall closed this token's link as too big or too fast.",
+        "operationId": "open-house-link",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Link Home Assistant",
+        "tags": [
+          "House"
+        ],
+        "x-module": "house"
+      }
+    },
     "/house/link/status": {
       "get": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe token, whether the link is open and since when, its caller address and versions, how many things it sent and the last refusal, as this copy of the wall sees them.",
