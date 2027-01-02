@@ -178,7 +178,7 @@ describe('TodayPage', () => {
     const fold = within(house).getByRole('button');
     if (fold.getAttribute('aria-expanded') !== 'true') await userEvent.click(fold);
     expect(
-      await screen.findByRole('button', { name: 'Put Lights on this page' }),
+      await screen.findByRole('button', { name: 'Put Rooms on this page' }),
     ).toBeInTheDocument();
     const search = screen.getByRole('searchbox', { name: 'Search tiles' });
     for (const name of ['Monthly check-in', 'Waiting for a yes']) {
