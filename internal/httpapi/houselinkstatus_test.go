@@ -64,6 +64,13 @@ func TestHouseLinkStatus(t *testing.T) {
 		t.Fatalf("linked: %+v", got)
 	}
 
+	// A token never gets the caller's address, not even an admin one; the rest it reads as a parent does.
+	admin := ts.AsService(t, auth.ScopeAdmin)
+	byToken := apitest.Decode[map[string]any](t, apitest.Do(t, admin, http.MethodGet, path, nil))
+	if a, ok := byToken["address"]; !ok || a != nil || byToken["linked"] != true || byToken["integrationVersion"] != "1.0.0" {
+		t.Fatalf("admin token: %v", byToken)
+	}
+
 	// Down: no address, versions or count, whatever the holder still has.
 	fake.set(home.LinkStatus{Since: at.Add(2 * time.Minute), Caller: "192.0.2.7", Things: 3, Refusal: "revoked"})
 	got, _ = read()

@@ -69,7 +69,10 @@ func (s *Server) getHouseLinkStatus(ctx context.Context, _ *struct{}) (*houseLin
 	out.Linked = link.Linked
 	if link.Linked {
 		out.ConnectedSince = timeOrNil(link.Since)
-		out.Address = stringOrNil(link.Caller)
+		// The caller's address is for a person who is a parent, never for a token.
+		if auth.From(ctx).Kind != auth.KindService {
+			out.Address = stringOrNil(link.Caller)
+		}
 		out.IntegrationVersion = stringOrNil(link.Integration)
 		out.HomeAssistantVersion = stringOrNil(link.HomeAssistant)
 		out.Things = link.Things
