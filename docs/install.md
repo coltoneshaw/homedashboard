@@ -8,7 +8,7 @@ What has been walked for real, on a throwaway machine, and what has not:
 |---|---|
 | 1 to 5: files, seal key, start, first setup | yes |
 | 7: your services | no |
-| 8: nightly backup, copy off, proven restore | no (a manual dump and restore was) |
+| 8: nightly backup, copy off, proven restore | yes |
 | 9: upgrade and rollback | no |
 | A real certificate | no |
 
@@ -59,8 +59,6 @@ printf 'INTEGRATIONS_SEAL_KEY=%s\n' "$(openssl rand -base64 32)" > app.env
 chmod 600 app.env
 cat app.env      # copy the value into your password manager
 ```
-
-Section 8 proves a restore with `homedashboard seal check`. It is in v0.25.0, the release after v0.24.0, and later; an older image does not have it.
 
 Keys for your services (`INTEGRATION_<KEY>_<NAME>`, README "Deploying", step 1) go in the same `app.env`.
 
@@ -123,7 +121,7 @@ Read to me's voice and Talk's hearing are optional services the stack builds on 
 
 ## 8. Backups
 
-*Not walked yet.* `docs/backups.md`, "Compose": a nightly dump, a copy off the machine, and a restore into a second database that `homedashboard seal check` proves opens with the saved seal key. `seal check` needs v0.25.0 or later.
+`docs/backups.md`, "Compose": a nightly dump, a copy off the machine, and a restore into a second database that `homedashboard seal check` proves opens with the saved seal key. `seal check` is in the release after v0.24.0.
 
 ## 9. Upgrade, and the way back
 
