@@ -27,4 +27,4 @@ networkPolicy:
         port: 8123
 backup:
   enabled: true
-  existingClaim: homedashboard-backups
+  existingClaim: homedashboard-backup

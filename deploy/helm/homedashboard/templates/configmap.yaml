@@ -14,5 +14,8 @@ data:
   AUTH_TRUSTED_PROXIES: {{ join "," . | quote }}
   {{- end }}
   {{- range $k, $v := .Values.extraConfig }}
+  {{- if hasPrefix "INTEGRATION_" $k }}
+  {{- fail (printf "extraConfig.%s: an integration secret goes in the Secret named by secrets.integrations, never in the ConfigMap" $k) }}
+  {{- end }}
   {{ $k }}: {{ $v | toString | quote }}
   {{- end }}

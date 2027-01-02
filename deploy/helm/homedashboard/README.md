@@ -51,7 +51,7 @@ helm install homedashboard deploy/helm/homedashboard -n homedashboard -f my-valu
 | `networkPolicy.internetHttps` | `true` | Port 443 to the internet, private ranges excepted. Off: YNAB, Google sign-in and phone push stop working. |
 | `networkPolicy.allow.inCluster` | `[]` | A service in the cluster: `namespace`, `podLabels` and the pod `port`. |
 | `networkPolicy.allow.addresses` | `[]` | An address at home: `cidr` and `port`. |
-| `backup.enabled` | `false` | A nightly `pg_dump` CronJob. |
+| `backup.enabled` | `false` | A nightly `pg_dump` CronJob. It reads the dump back before keeping it, takes the password from the environment, never its arguments, and reaches only DNS and the database. |
 | `backup.existingClaim` | required when on | A claim you made, on other storage than the database. |
 | `backup.schedule`, `backup.keepDays` | `0 3 * * *`, `14` | When it runs, and how many days of dumps stay. |
 

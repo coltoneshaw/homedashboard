@@ -1,6 +1,7 @@
 {{- if .Values.backup.enabled }}
-# The nightly dump: pg_dump to a volume that is not the database's own. The
-# command is in view below; change it here if yours differs.
+# The nightly dump: pg_dump to a volume that is not the database's own, a
+# check that the file reads back, then old files removed. The command is in
+# view below; change it here if yours differs.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -43,12 +44,39 @@ spec:
                   # Dumps readable by this user alone.
                   umask 077
                   f="/backup/{{ include "hd.name" . }}-$(date -u +%Y%m%dT%H%M%SZ).dump"
-                  pg_dump -Fc -d "$DATABASE_URL" -f "$f.part"
+                  pg_dump -Fc -f "$f.part"
+                  pg_restore --list "$f.part" > /dev/null
                   mv "$f.part" "$f"
                   ls -l "$f"
                   find /backup -maxdepth 1 -name '{{ include "hd.name" . }}-*.dump' -mtime +{{ .Values.backup.keepDays }} -print -delete
+              # pg_dump reads the connection from these, so the password is
+              # never in its arguments.
               env:
-                {{- include "hd.databaseUrl" . | nindent 16 }}
+                - name: PGHOST
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "hd.db" . }}-app
+                      key: host
+                - name: PGPORT
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "hd.db" . }}-app
+                      key: port
+                - name: PGDATABASE
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "hd.db" . }}-app
+                      key: dbname
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "hd.db" . }}-app
+                      key: username
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "hd.db" . }}-app
+                      key: password
               volumeMounts:
                 - name: backup
                   mountPath: /backup
