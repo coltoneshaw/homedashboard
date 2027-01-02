@@ -1219,6 +1219,10 @@
       "goalTemplates": [],
       "admin": [
         {
+          "path": "home-assistant",
+          "label": "Home Assistant"
+        },
+        {
           "path": "things",
           "label": "Needs a PIN"
         },

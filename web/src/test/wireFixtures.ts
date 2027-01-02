@@ -42,6 +42,9 @@ import type {
   ConnectionStateList,
   DayItem,
   DayLink,
+  HouseLinkStatus,
+  HouseLinkToken,
+  HouseLinkTokenMade,
   Device,
   DeviceClaim,
   DeviceClaimState,
@@ -2719,6 +2722,60 @@ export function houseContact(overrides: Partial<HouseSensor> = {}): HouseSensor 
     isOn: true,
     ...overrides,
   };
+}
+
+/**
+An object without the keys set to undefined, as the server omits a null.
+*/
+function withoutUndefined<T extends object>(given: { [K in keyof T]?: T[K] | undefined }): T {
+  return Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined)) as T;
+}
+
+/**
+The link token as Admin reads it: made by Alex, used this morning.
+*/
+function houseLinkToken(
+  overrides: { [K in keyof HouseLinkToken]?: HouseLinkToken[K] | undefined } = {},
+): HouseLinkToken {
+  return withoutUndefined({
+    createdAt: '2026-12-28T15:00:00Z',
+    createdBy: 'Alex',
+    lastUsedAt: '2027-01-02T09:14:00Z',
+    ...overrides,
+  });
+}
+
+/**
+The answer to making a token, with an obviously made-up secret.
+*/
+export function houseLinkTokenMade(
+  overrides: Partial<HouseLinkTokenMade> = {},
+): HouseLinkTokenMade {
+  return {
+    token: houseLinkToken({ createdAt: '2027-01-02T09:12:00Z', lastUsedAt: undefined }),
+    secret: 'hd_link_EXAMPLE_0000_FAKE',
+    ...overrides,
+  };
+}
+
+/**
+The Home Assistant link as Admin reads it: a token made and a link open since
+a moment ago, from a made-up address. Override for the other states.
+*/
+export function houseLinkStatus(
+  overrides: { [K in keyof HouseLinkStatus]?: HouseLinkStatus[K] | undefined } = {},
+): HouseLinkStatus {
+  return withoutUndefined({
+    hasToken: true,
+    token: houseLinkToken(),
+    linked: true,
+    connectedSince: '2027-01-02T09:14:00Z',
+    address: '192.0.2.10',
+    integrationVersion: '1.0.0',
+    homeAssistantVersion: '2026.12.3',
+    things: 48,
+    ...overrides,
+  });
 }
 
 /**

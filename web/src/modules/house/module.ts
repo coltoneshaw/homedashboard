@@ -1,6 +1,7 @@
 import { IconHome } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { HouseAdmin } from './HouseAdmin';
+import { HouseLinkAdmin } from './HouseLinkAdmin';
 import { VacuumRoomsAdmin } from './VacuumRoomsAdmin';
 import { HousePage } from './HousePage';
 import {
@@ -25,6 +26,13 @@ export const houseModule = defineModule({
   widgets: [lightsWidget, scenesWidget, speakersWidget, camerasWidget, aroundWidget, vacuumWidget],
   sheets: [lightsSheet, partsSheet],
   admin: [
+    {
+      path: 'home-assistant',
+      group: 'system',
+      label: 'Home Assistant',
+      about: 'The link from Home Assistant.',
+      Component: HouseLinkAdmin,
+    },
     {
       path: 'things',
       group: 'wall',
