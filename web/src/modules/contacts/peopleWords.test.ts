@@ -44,6 +44,12 @@ describe('peopleWords', () => {
     [{ daysAway: 1 }, 'Birthday tomorrow'],
     [{ daysAway: 0 }, 'Today'],
     [{ daysAway: 0, years: 5 }, 'Today, turns 5'],
+    [
+      { kind: 'other', label: 'Moved in', daysAway: 65, years: 6 },
+      'Moved in: 65 days away, 6 years',
+    ],
+    [{ kind: 'other', label: 'Moved in', daysAway: 0, years: 6 }, 'Moved in: today, 6 years'],
+    [{ kind: 'other', label: 'Moved in', daysAway: 1 }, 'Moved in: tomorrow'],
     [{ kind: 'anniversary', daysAway: 9, years: 15 }, 'Anniversary in 9 days, 15 years'],
   ] as const)('writes the strong line for %j as %s', (over, words) => {
     expect(glanceWords(peopleNextDate(over))).toBe(words);

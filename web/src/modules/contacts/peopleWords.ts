@@ -80,7 +80,13 @@ The strong line on a card: "Birthday in 3 days, turns 77", "Birthday tomorrow", 
 export function glanceWords(next: PeopleNextDate): string {
   const kind = kindWords(next);
   let when = `${kind} in ${String(next.daysAway)} days`;
-  if (next.daysAway === 0) when = 'Today';
+  if (next.kind === 'other') {
+    const far =
+      next.daysAway > 1
+        ? `${String(next.daysAway)} days away`
+        : awayWords(next.daysAway).toLowerCase();
+    when = `${kind}: ${far}`;
+  } else if (next.daysAway === 0) when = 'Today';
   else if (next.daysAway === 1) when = `${kind} tomorrow`;
   const age = ageWords(next.kind, next.years)?.toLowerCase();
   return age === undefined ? when : `${when}, ${age}`;
