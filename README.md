@@ -510,7 +510,7 @@ On the proxy (Traefik with Authentik's forward-auth outpost is the intended setu
 
 The stripping on the device route is not optional. Without it anyone who can reach that route can send `X-authentik-username: someone` themselves; with it, and the secret added only after forward-auth has passed, the headers can only have come from Authentik. Do not publish the app's port past the proxy.
 
-A signed-in user is matched to a person by the "Sign-in name" set in Admin, under People. Members of `AUTH_SSO_PARENT_GROUP` are parents; anyone else takes the role of the person they are matched to, or a kid's when matched to nobody. A PIN still only works on an enrolled device, never over SSO alone.
+A signed-in user is matched to a person by the "Sign-in name" set in Admin, under People. Members of `AUTH_SSO_PARENT_GROUP` are parents; anyone else takes the role of the person they are matched to, or a kid's when matched to nobody. A PIN still only works on an enrolled device, never over SSO alone. On an enrolled screen the sign-in says who, and the screen's kid lock and away mode still hold.
 
 Use one `PUBLIC_URL`. A browser's cookies belong to the host it was enrolled on, so enroll each device on the route it will use.
 

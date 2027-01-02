@@ -143,7 +143,9 @@ func (s *Service) EnrollURL(code string) string { return s.PublicURL() + "/enrol
 // Identity is a principal and the rows it was resolved from.
 type Identity struct {
 	Principal Principal
-	// Device is set for a device and for a PIN session on it.
+	// Device is set for a device and for a PIN session on it, and for a
+	// proxy sign-in on an enrolled screen: the proxy says who, and the
+	// screen's lock and away mode still hold.
 	Device *store.Device
 	// PinSession is set for a PIN session.
 	PinSession *store.PinSession
@@ -186,16 +188,51 @@ var ErrBadToken = errors.New("auth: bad bearer token")
 
 // Resolve works out who a request comes from. The order is: bearer token,
 // then the sign-in proxy's headers, then the device cookie with a PIN session
-// on top when there is a good one. Nobody at all is not an error: the answer
-// is a principal of KindNone.
+// on top when there is a good one. A proxy sign-in on an enrolled screen keeps
+// the proxy's person and role and carries the screen's Device, so the
+// screen's kid lock and away mode apply to it; its PIN session is not read.
+// Nobody at all is not an error: the answer is a principal of KindNone.
 func (s *Service) Resolve(ctx context.Context, r Request) (Identity, error) {
 	if token, ok := bearer(r.Authorization); ok {
 		return s.resolveService(ctx, token)
 	}
-	if id, ok, err := s.resolveSSO(ctx, r); err != nil || ok {
-		return id, err
+	device, err := s.deviceByCookie(ctx, r.DeviceToken)
+	if err != nil {
+		return Identity{}, err
 	}
-	return s.resolveDevice(ctx, r)
+	id, ok, err := s.resolveSSO(ctx, r)
+	if err != nil {
+		return Identity{}, err
+	}
+	if ok {
+		id.Device = device
+		return id, nil
+	}
+	if device == nil {
+		return Identity{Principal: Principal{Kind: KindNone}}, nil
+	}
+	return s.resolveDevice(ctx, r, *device)
+}
+
+// deviceByCookie is the enrolled device the cookie names, marked seen, and
+// nil for no cookie or one that names no device.
+func (s *Service) deviceByCookie(ctx context.Context, token string) (*store.Device, error) {
+	if token == "" {
+		return nil, nil
+	}
+	device, err := s.db.DeviceByTokenHash(ctx, HashToken(token))
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("auth: resolve device: %w", err)
+	}
+	if s.stale(device.LastSeenAt) {
+		if err := s.db.DeviceTouch(ctx, device.ID); err != nil {
+			s.warnUnlessLeft(ctx, "auth: could not record a device was seen", err)
+		}
+	}
+	return &device, nil
 }
 
 func bearer(header string) (string, bool) {
@@ -365,23 +402,7 @@ func (s *Service) Standing(ctx context.Context, opened Identity) (Principal, err
 	return Principal{Kind: KindPIN, DeviceID: device.ID, PersonID: sess.PersonID, Role: sess.PersonRole}, nil
 }
 
-func (s *Service) resolveDevice(ctx context.Context, r Request) (Identity, error) {
-	none := Identity{Principal: Principal{Kind: KindNone}}
-	if r.DeviceToken == "" {
-		return none, nil
-	}
-	device, err := s.db.DeviceByTokenHash(ctx, HashToken(r.DeviceToken))
-	if errors.Is(err, store.ErrNotFound) {
-		return none, nil
-	}
-	if err != nil {
-		return Identity{}, fmt.Errorf("auth: resolve device: %w", err)
-	}
-	if s.stale(device.LastSeenAt) {
-		if err := s.db.DeviceTouch(ctx, device.ID); err != nil {
-			s.warnUnlessLeft(ctx, "auth: could not record a device was seen", err)
-		}
-	}
+func (s *Service) resolveDevice(ctx context.Context, r Request, device store.Device) (Identity, error) {
 	id := Identity{Principal: Principal{Kind: KindDevice, DeviceID: device.ID}, Device: &device}
 
 	if r.PinToken == "" {

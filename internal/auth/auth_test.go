@@ -242,6 +242,30 @@ func TestResolveEachCredential(t *testing.T) {
 		})
 	}
 
+	// The proxy says who; the screen it signs in on rides along, so the
+	// screen's kid lock and away mode still hold.
+	carried := []struct {
+		name   string
+		req    auth.Request
+		device int64
+	}{
+		{"on an enrolled screen", auth.Request{RemoteAddr: proxyAddr, Header: sso(kidSubject, ""), DeviceToken: f.deviceToken, PinToken: pinToken}, f.device.ID},
+		{"with no cookie", auth.Request{RemoteAddr: proxyAddr, Header: sso(kidSubject, "")}, 0},
+		{"with an unknown cookie", auth.Request{RemoteAddr: proxyAddr, Header: sso(kidSubject, ""), DeviceToken: "hdd_nope"}, 0},
+	}
+	for _, tt := range carried {
+		t.Run("the proxy carries the screen "+tt.name, func(t *testing.T) {
+			id := f.resolve(t, tt.req)
+			var got int64
+			if id.Device != nil {
+				got = id.Device.ID
+			}
+			if got != tt.device || id.PinSession != nil {
+				t.Fatalf("device %d, session %v; want device %d and no session", got, id.PinSession, tt.device)
+			}
+		})
+	}
+
 	// A bad bearer token is an error, and never falls through to the cookies
 	// that came with it.
 	for _, header := range []string{"Bearer hds_nope", "Bearer ", "Bearer " + f.deviceToken} {
