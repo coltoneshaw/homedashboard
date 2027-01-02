@@ -2,6 +2,8 @@
 
 Reference manifests for one household's cluster, built with kustomize.
 
+The guided way on Kubernetes is the Helm chart, `deploy/helm/homedashboard`, step by step in `docs/install.md`.
+
 - `base/`: the namespace, a ConfigMap, a CloudNativePG database, the Deployment and Service, two NetworkPolicies and a Traefik IngressRoute. Every host, namespace, storage class and digest in it is a placeholder.
 - `overlays/example/`: what a cluster supplies. Reference only: nothing here is deployed from this repository. Copy it and replace each value.
 
