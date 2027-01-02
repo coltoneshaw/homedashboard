@@ -1,0 +1,231 @@
+{
+  "protocol": 1,
+  "about": "Recorded messages for docs/house-link.md, version 1. up is Home Assistant to the wall, down is the wall to Home Assistant. Both repos test against these. A message with a refused field is one the wall refuses, and that field says how.",
+  "messages": {
+    "hello": {
+      "direction": "up",
+      "message": { "type": "hello", "protocols": [1], "integration": "0.1.0", "homeAssistant": "2027.1.0" }
+    },
+    "welcome": {
+      "direction": "down",
+      "message": {
+        "type": "welcome",
+        "protocol": 1,
+        "wall": "0.25.0",
+        "limits": { "frameBytes": 65536, "snapshotBytes": 1048576, "pictureBytes": 2097152, "things": 500, "areas": 200, "statesPerSecond": 20, "statesBurst": 100 },
+        "deadlineSeconds": 10,
+        "heartbeatSeconds": 30
+      }
+    },
+    "error-version": {
+      "direction": "down",
+      "message": { "type": "error", "code": "version", "message": "This wall speaks version 1 of the link. Update the integration." }
+    },
+    "error-second-link": {
+      "direction": "down",
+      "message": { "type": "error", "code": "already_linked", "message": "Another Home Assistant is already linked." }
+    },
+    "snapshot": {
+      "direction": "up",
+      "message": {
+        "type": "snapshot",
+        "areas": [
+          { "id": "kitchen", "name": "Kitchen" },
+          { "id": "hall", "name": "Hall" },
+          { "id": "living_room", "name": "Living room" }
+        ],
+        "things": [
+          { "id": "light.kitchen", "kind": "light", "name": "Kitchen", "area": "kitchen", "reachable": true, "on": true },
+          { "id": "scene.movie_night", "kind": "scene", "name": "Movie night", "reachable": true },
+          { "id": "lock.front_door", "kind": "lock", "name": "Front door", "reachable": true, "locked": true },
+          { "id": "vacuum.robot_vacuum", "kind": "vacuum", "name": "Robot vacuum", "reachable": true, "state": "docked", "battery": 100, "canCleanRooms": true }
+        ]
+      }
+    },
+    "state-light": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "light.kitchen", "kind": "light", "name": "Kitchen", "area": "kitchen", "reachable": true, "on": false } }
+    },
+    "state-light-unreachable": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "light.hall", "kind": "light", "name": "Hall", "area": "hall", "reachable": false, "on": false } }
+    },
+    "state-scene": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "scene.bedtime", "kind": "scene", "name": "Bedtime", "reachable": true } }
+    },
+    "state-speaker": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "media_player.living_room", "kind": "speaker", "name": "Living room", "area": "living_room", "reachable": true, "playing": true, "volume": 35, "track": "Morning song", "artist": "The Sample Band" } }
+    },
+    "state-camera": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "camera.porch", "kind": "camera", "name": "Porch", "reachable": true } }
+    },
+    "state-lock": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "lock.front_door", "kind": "lock", "name": "Front door", "reachable": true, "locked": false } }
+    },
+    "state-garage": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "cover.garage_door", "kind": "garage", "name": "Garage", "reachable": true, "open": false } }
+    },
+    "state-climate": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "climate.hall", "kind": "climate", "name": "Hall", "reachable": true, "target": 68, "inside": 66, "low": 50, "high": 90 } }
+    },
+    "state-climate-unreachable": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "climate.hall", "kind": "climate", "name": "Hall", "reachable": false, "target": null, "inside": null, "low": 50, "high": 90 } }
+    },
+    "state-vacuum": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "vacuum.robot_vacuum", "kind": "vacuum", "name": "Robot vacuum", "reachable": true, "state": "cleaning", "battery": 82, "canCleanRooms": true } }
+    },
+    "state-washer": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "binary_sensor.washer_waiting", "kind": "washer", "name": "Washer", "reachable": true, "on": true } }
+    },
+    "state-dryer": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "binary_sensor.dryer_running", "kind": "dryer", "name": "Dryer", "reachable": true, "on": true, "minutesLeft": 24 } }
+    },
+    "state-bins": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "binary_sensor.bins_out", "kind": "bins", "name": "Bins", "reachable": true, "on": false } }
+    },
+    "state-switch": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "switch.kitchen_kettle", "kind": "switch", "name": "Kettle", "area": "kitchen", "reachable": true, "on": false } }
+    },
+    "state-sensor-number": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "sensor.hall_humidity", "kind": "sensor", "name": "Hall humidity", "area": "hall", "reachable": true, "reads": "number", "value": 41.5, "unit": "%" } }
+    },
+    "state-sensor-open": {
+      "direction": "up",
+      "message": { "type": "state", "thing": { "id": "binary_sensor.kitchen_window", "kind": "sensor", "name": "Kitchen window", "area": "kitchen", "reachable": true, "reads": "open", "on": true } }
+    },
+    "refused-wrong-kind": {
+      "direction": "up",
+      "refused": "closes the link with 4006: the id's domain is lock, so its kind must be lock",
+      "message": { "type": "state", "thing": { "id": "lock.front_door", "kind": "sensor", "name": "Front door", "reachable": true, "reads": "open", "on": false } }
+    },
+    "gone": {
+      "direction": "up",
+      "message": { "type": "gone", "id": "light.hall" }
+    },
+    "areas": {
+      "direction": "up",
+      "message": { "type": "areas", "areas": [ { "id": "kitchen", "name": "Kitchen" }, { "id": "hall", "name": "Hall" } ] }
+    },
+    "command-light": {
+      "direction": "down",
+      "message": { "type": "command", "id": "c-101", "do": "on", "things": ["light.kitchen"] }
+    },
+    "command-room-lights": {
+      "direction": "down",
+      "message": { "type": "command", "id": "c-102", "do": "off", "things": ["light.kitchen", "light.kitchen_counter"] }
+    },
+    "command-scene": {
+      "direction": "down",
+      "message": { "type": "command", "id": "c-103", "do": "run", "things": ["scene.movie_night"] }
+    },
+    "command-speaker-play": {
+      "direction": "down",
+      "message": { "type": "command", "id": "c-104", "do": "play", "things": ["media_player.living_room"] }
+    },
+    "command-speaker-pause": {
+      "direction": "down",
+      "message": { "type": "command", "id": "c-105", "do": "pause", "things": ["media_player.living_room"] }
+    },
+    "command-speaker-volume": {
+      "direction": "down",
+      "message": { "type": "command", "id": "c-106", "do": "volume", "things": ["media_player.living_room"], "volume": 40 }
+    },
+    "command-lock": {
+      "direction": "down",
+      "message": { "type": "command", "id": "c-107", "do": "lock", "things": ["lock.front_door"] }
+    },
+    "command-unlock": {
+      "direction": "down",
+      "message": { "type": "command", "id": "c-108", "do": "unlock", "things": ["lock.front_door"] }
+    },
+    "command-garage": {
+      "direction": "down",
+      "message": { "type": "command", "id": "c-109", "do": "close", "things": ["cover.garage_door"] }
+    },
+    "command-climate": {
+      "direction": "down",
+      "message": { "type": "command", "id": "c-110", "do": "target", "things": ["climate.hall"], "target": 70 }
+    },
+    "command-vacuum": {
+      "direction": "down",
+      "message": { "type": "command", "id": "c-111", "do": "home", "things": ["vacuum.robot_vacuum"] }
+    },
+    "command-vacuum-clean": {
+      "direction": "down",
+      "message": { "type": "command", "id": "c-112", "do": "clean", "things": ["vacuum.robot_vacuum"], "areas": ["kitchen", "hall"] }
+    },
+    "command-switch": {
+      "direction": "down",
+      "message": { "type": "command", "id": "c-113", "do": "off", "things": ["switch.kitchen_kettle"] }
+    },
+    "command-picture": {
+      "direction": "down",
+      "message": { "type": "command", "id": "c-114", "do": "picture", "things": ["camera.porch"] }
+    },
+    "answer-ok": {
+      "direction": "up",
+      "message": { "type": "answer", "id": "c-107", "ok": true }
+    },
+    "answer-unavailable": {
+      "direction": "up",
+      "message": { "type": "answer", "id": "c-109", "ok": false, "error": "unavailable" }
+    },
+    "answer-rooms-not-matched": {
+      "direction": "up",
+      "message": { "type": "answer", "id": "c-112", "ok": false, "error": "rooms_not_matched" }
+    },
+    "answer-picture": {
+      "direction": "up",
+      "message": { "type": "answer", "id": "c-114", "ok": true, "picture": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNoAAAAggCBd81ytgAAAABJRU5ErkJggg==" }
+    },
+    "facts": {
+      "direction": "down",
+      "message": {
+        "type": "facts",
+        "facts": {
+          "nextEvent": { "at": "2027-01-03T09:00:00-05:00", "title": "Swim lesson" },
+          "dinnerTonight": { "title": "Tacos" },
+          "choresLeft": { "count": 3 },
+          "away": { "on": false }
+        }
+      }
+    },
+    "facts-none": {
+      "direction": "down",
+      "message": { "type": "facts", "facts": {} }
+    },
+    "notice": {
+      "direction": "up",
+      "message": { "type": "notice", "id": "h-7", "notice": { "type": "house.doorbell", "kind": "event", "level": "attention", "title": "Someone is at the front door", "expiresInSeconds": 120 } }
+    },
+    "away-on": {
+      "direction": "up",
+      "message": { "type": "away", "id": "h-8", "on": true }
+    },
+    "away-off": {
+      "direction": "up",
+      "message": { "type": "away", "id": "h-9", "on": false }
+    },
+    "reply-ok": {
+      "direction": "down",
+      "message": { "type": "reply", "id": "h-7", "ok": true }
+    },
+    "reply-not-allowed": {
+      "direction": "down",
+      "message": { "type": "reply", "id": "h-9", "ok": false, "error": "not_allowed", "message": "Only a parent at the wall can end Away." }
+    }
+  }
+}
