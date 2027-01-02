@@ -21,11 +21,13 @@ describe('peopleWords', () => {
   });
 
   it('writes the card line from the next date', () => {
+    expect(nextLine(peopleNextDate({ date: '2027-01-03', daysAway: 1, years: 77 }))).toBe(
+      'Birthday · Jan 3 · Turns 77',
+    );
     expect(
-      nextLine(peopleNextDate({ date: '2027-01-03', daysAway: 1, years: 77 })),
-    ).toBe('Birthday · Jan 3 · Turns 77');
-    expect(
-      nextLine(peopleNextDate({ kind: 'other', label: 'Moved house', date: '2027-08-15', daysAway: 9 })),
+      nextLine(
+        peopleNextDate({ kind: 'other', label: 'Moved house', date: '2027-08-15', daysAway: 9 }),
+      ),
     ).toBe('Moved house · Aug 15');
   });
 
