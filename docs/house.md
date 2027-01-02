@@ -8,6 +8,8 @@ Home Assistant. `home_assistant` is an integration (`docs/integrations.md`): the
 
 `hub.go` is the one file that knows Home Assistant's REST API. A different way in is a different `hub`.
 
+The next way in, a Home Assistant integration that links to the wall, is designed in `docs/house-link.md`. It is not built yet.
+
 ### Reading a large or odd house
 
 - The states answer is asked for as a large one (the client's 32 MB and 90 seconds, not 4 MB and 10 seconds), so a big install is read whole.
