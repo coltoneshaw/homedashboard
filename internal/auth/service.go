@@ -219,7 +219,7 @@ func (s *Service) resolveService(ctx context.Context, token string) (Identity, e
 			s.warnUnlessLeft(ctx, "auth: could not record a token's use", err)
 		}
 	}
-	return Identity{Principal: Principal{Kind: KindService, Scope: t.Scope}}, nil
+	return Identity{Principal: Principal{Kind: KindService, Scope: t.Scope, TokenID: t.ID}}, nil
 }
 
 // resolveSSO honors the proxy's headers only when all three hold: SSO is on,

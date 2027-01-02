@@ -43,7 +43,7 @@ func (s *Server) registerDevices(api huma.API) {
 	huma.Register(api, kit.Op("create-api-token", http.MethodPost, "/tokens", "Make a service token", "Devices",
 		auth.CapParent, kit.NeedsPIN(kit.EveryTime), kit.Status(http.StatusCreated), kit.Describe("The secret is shown once."), kit.Tells("token.created", "tokens")), s.createAPIToken)
 	huma.Register(api, kit.Op("revoke-api-token", http.MethodDelete, "/tokens/{id}", "Revoke a service token", "Devices",
-		auth.CapParent, kit.Tells("token.revoked", "tokens")), s.revokeAPIToken)
+		auth.CapParent, kit.Tells(tokenRevokedEvent, "tokens")), s.revokeAPIToken)
 }
 
 func toWireDevice(d store.Device) wire.Device {
@@ -299,6 +299,10 @@ func (s *Server) createAPIToken(ctx context.Context, in *createAPITokenInput) (*
 	}
 	return &apiTokenCreatedOutput{Body: wire.ApiTokenCreated{Token: toWireAPIToken(token), Secret: secret}}, nil
 }
+
+// tokenRevokedEvent is what revoking a service token tells. Every copy's
+// streams hear it, and one the token opened ends (see tokenRevoked).
+const tokenRevokedEvent = "token.revoked"
 
 func (s *Server) revokeAPIToken(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
 	if err := s.db.APITokenRevoke(ctx, in.ID); err != nil {
