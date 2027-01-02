@@ -1719,6 +1719,12 @@ func TestAThingHomeAssistantCannotReachIsUnreachable(t *testing.T) {
 	if v := vacuum(t, h, robot); v.State != "unreachable" {
 		t.Errorf("the vacuum: %s", v.State)
 	}
+	// The heat set on an unreachable thermostat with no numbers is kept, and
+	// it stays unreachable until Home Assistant gives its reading.
+	apitest.WantStatus(t, send(t, env.AsParent(t), http.MethodPut, "/thermostat", wire.HouseThermostatInput{Target: 66}), http.StatusOK)
+	if th := readHouse(t, env.AsDevice(t)).Signals.Thermostat; th == nil || th.Target != 66 || !th.IsUnreachable {
+		t.Errorf("the heat set while unreachable: %+v", th)
+	}
 	// Reached again, it is not unreachable.
 	healed := bytes.ReplaceAll(body, []byte(`"unavailable"`), []byte(`"off"`))
 	ha.states.Store(&healed)
