@@ -1221,6 +1221,10 @@
         {
           "path": "things",
           "label": "Needs a PIN"
+        },
+        {
+          "path": "vacuum-rooms",
+          "label": "Vacuum rooms"
         }
       ],
       "hasAttention": false

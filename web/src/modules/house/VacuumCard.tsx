@@ -1,7 +1,15 @@
 import { Group, SimpleGrid, Stack } from '@mantine/core';
-import { IconHome, IconPlayerPause, IconPlayerPlay, IconVacuumCleaner } from '@tabler/icons-react';
-import type { HouseVacuum, HouseVacuumRun } from '@/lib/wire';
-import { Button, FailCallout, Icon, Panel, Text } from '@/shared/ds';
+import { useState } from 'react';
+import {
+  IconCheck,
+  IconHome,
+  IconMap2,
+  IconPlayerPause,
+  IconPlayerPlay,
+  IconVacuumCleaner,
+} from '@tabler/icons-react';
+import type { HouseVacuum, HouseVacuumRoom, HouseVacuumRun } from '@/lib/wire';
+import { Button, FailCallout, Icon, Panel, PopOut, Text } from '@/shared/ds';
 import { NeedsPin } from './NeedsPin';
 import classes from './VacuumCard.module.css';
 
@@ -54,13 +62,95 @@ interface VacuumCardProperties {
   isBusy: boolean;
   refusal?: string | undefined;
   onRun: (action: VacuumAction) => void;
+  onClean: (roomIds: string[]) => void;
+}
+
+/**
+The states a room clean can be asked in.
+*/
+const roomStates = new Set<VacuumState>(['docked', 'idle', 'paused', 'error']);
+
+/**
+Names as a sentence: "Kitchen", "Kitchen and Hall", "Kitchen, Hall and Den".
+*/
+function nameList(names: readonly string[]) {
+  const last = names.at(-1) ?? '';
+  return names.length === 1 ? last : `${names.slice(0, -1).join(', ')} and ${last}`;
+}
+
+/**
+The Rooms pop-out: the house's own areas as big chips to tap, and one button
+that says how many will be cleaned.
+*/
+function RoomsPopOut({
+  rooms,
+  isBusy,
+  isOpen,
+  onClose,
+  onClean,
+}: {
+  rooms: readonly HouseVacuumRoom[];
+  isBusy: boolean;
+  isOpen: boolean;
+  onClose: () => void;
+  onClean: (roomIds: string[]) => void;
+}) {
+  const [picked, setPicked] = useState<readonly string[]>([]);
+  const count = picked.length;
+  return (
+    <PopOut isOpen={isOpen} onClose={onClose} title="Rooms">
+      <Stack gap="md">
+        <Group gap="xs">
+          {rooms.map((room) => {
+            const isPicked = picked.includes(room.id);
+            return (
+              <Button
+                key={room.id}
+                size="md"
+                kind={isPicked ? 'primary' : 'quiet'}
+                aria-pressed={isPicked}
+                mih="var(--wall-touch)"
+                leftSection={isPicked ? <Icon of={IconCheck} size="sm" /> : null}
+                onClick={() => {
+                  setPicked(
+                    isPicked ? picked.filter((id) => id !== room.id) : [...picked, room.id],
+                  );
+                }}
+              >
+                {room.name}
+              </Button>
+            );
+          })}
+        </Group>
+        <Button
+          size="md"
+          w="100%"
+          mih="var(--wall-touch)"
+          disabled={count === 0 || isBusy}
+          onClick={() => {
+            onClean([...picked]);
+            setPicked([]);
+            onClose();
+          }}
+        >
+          {count === 0 ? 'Pick rooms' : `Clean ${String(count)} ${count === 1 ? 'room' : 'rooms'}`}
+        </Button>
+      </Stack>
+    </PopOut>
+  );
 }
 
 /**
 One vacuum: what it is doing, its battery, and the three buttons. Only the
 button that fits the state is strong; one that does nothing now is plain.
 */
-export function VacuumCard({ vacuum, isBusy, refusal, onRun }: VacuumCardProperties) {
+export function VacuumCard({ vacuum, isBusy, refusal, onRun, onClean }: VacuumCardProperties) {
+  const [isPicking, setIsPicking] = useState(false);
+  const rooms = vacuum.rooms ?? [];
+  const cleaning = vacuum.cleaningRooms ?? [];
+  const hasBattery = vacuum.batteryPercent !== undefined && vacuum.state !== 'unreachable';
+  const battery = hasBattery ? `Battery ${String(vacuum.batteryPercent)}%` : undefined;
+  const underWords = cleaning.length > 0 ? nameList(cleaning) : battery;
   // The server may one day send a state this screen does not know: its own word, no button.
   const known: Partial<Record<string, (typeof fits)[VacuumState]>> = fits;
   const fit = known[vacuum.state] ?? { main: undefined, ok: [] };
@@ -86,11 +176,11 @@ export function VacuumCard({ vacuum, isBusy, refusal, onRun }: VacuumCardPropert
                 Needs a look
               </Text>
             ) : null}
-            {vacuum.batteryPercent === undefined || vacuum.state === 'unreachable' ? null : (
+            {underWords ? (
               <Text size="md" tone="quiet">
-                Battery {String(vacuum.batteryPercent)}%
+                {underWords}
               </Text>
-            )}
+            ) : null}
           </Stack>
         </Group>
       </Panel>
@@ -113,7 +203,35 @@ export function VacuumCard({ vacuum, isBusy, refusal, onRun }: VacuumCardPropert
             {label}
           </Button>
         ))}
+        {rooms.length > 0 ? (
+          <Button
+            size="md"
+            w="100%"
+            px="xs"
+            mih="var(--wall-touch)"
+            kind="quiet"
+            className={classes['button']}
+            disabled={!roomStates.has(vacuum.state) || isBusy}
+            leftSection={<Icon of={IconMap2} size="sm" />}
+            onClick={() => {
+              setIsPicking(true);
+            }}
+          >
+            Rooms
+          </Button>
+        ) : null}
       </SimpleGrid>
+      {rooms.length > 0 ? (
+        <RoomsPopOut
+          rooms={rooms}
+          isBusy={isBusy}
+          isOpen={isPicking}
+          onClose={() => {
+            setIsPicking(false);
+          }}
+          onClean={onClean}
+        />
+      ) : null}
     </Stack>
   );
 }
