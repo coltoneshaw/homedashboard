@@ -99,7 +99,7 @@ func TestServicesChangeTheHouse(t *testing.T) {
 func TestTheAreasAreTheOnesTheSeedHolds(t *testing.T) {
 	t.Parallel()
 	h := homeassistant.New(time.Now)
-	rec := call(t, h, homeassistant.Token, http.MethodPost, "/api/template", `{"template":"{{ area_name('x') }} {{ device_entities('y') }}"}`)
+	rec := call(t, h, homeassistant.Token, http.MethodPost, "/api/template", `{"template":"{{ area_name('x') }} {{ device_entities('y') }} states.switch states.binary_sensor"}`)
 	var said struct {
 		Areas     map[string]string `json:"areas"`
 		Batteries map[string]string `json:"batteries"`
@@ -112,7 +112,8 @@ func TestTheAreasAreTheOnesTheSeedHolds(t *testing.T) {
 	}
 	got := said.Areas
 	want := house.SampleAreas()
-	if len(got) != len(want) || got["light.kitchen_ceiling"] != "Kitchen" || got["media_player.kitchen"] != "Kitchen" {
+	if len(got) != len(want) || got["light.kitchen_ceiling"] != "Kitchen" || got["media_player.kitchen"] != "Kitchen" ||
+		got["switch.kitchen_coffee"] != "Kitchen" || got["binary_sensor.hall_motion"] != "Hall" {
 		t.Errorf("areas %v", got)
 	}
 	if _, has := got["light.porch"]; has {

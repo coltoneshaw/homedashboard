@@ -165,14 +165,15 @@ func (s *server) states(w http.ResponseWriter, _ *http.Request) {
 }
 
 // template answers the one template internal/house sends: the area of each
-// light and speaker and the battery of each vacuum, as the JSON text Home
+// light, speaker, switch and sensor and the battery of each vacuum, as the JSON text Home
 // Assistant renders.
 func (s *server) template(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Template string `json:"template"`
 	}
 	if json.NewDecoder(r.Body).Decode(&in) != nil || !strings.Contains(in.Template, "area_name") ||
-		!strings.Contains(in.Template, "device_entities") {
+		!strings.Contains(in.Template, "device_entities") || !strings.Contains(in.Template, "states.switch") ||
+		!strings.Contains(in.Template, "states.binary_sensor") {
 		http.Error(w, "unsupported template", http.StatusBadRequest)
 		return
 	}
@@ -214,9 +215,9 @@ func (s *server) service(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		switch domain + "." + service {
-		case "light.turn_on":
+		case "light.turn_on", "switch.turn_on", "input_boolean.turn_on":
 			e.State = "on"
-		case "light.turn_off":
+		case "light.turn_off", "switch.turn_off", "input_boolean.turn_off":
 			e.State = "off"
 		case "lock.lock":
 			e.State = "locked"

@@ -107,8 +107,8 @@ import type {
   House,
   HouseGarageInput,
   HouseLockInput,
+  HouseOnOff,
   HouseSpeakerInput,
-  HouseSwitch,
   HouseThermostatInput,
   HouseThingInput,
   HouseThingList,
@@ -379,10 +379,11 @@ export interface Routes {
   'GET /house/cameras/{id}/snapshot': { path: { id: string }; response: Blob };
   'PUT /house/doors/{id}': { path: { id: string }; body: HouseLockInput; response: House };
   'PUT /house/garage': { body: HouseGarageInput; response: House };
-  'PUT /house/lights/{id}': { path: { id: string }; body: HouseSwitch; response: House };
-  'PUT /house/rooms/{id}/lights': { path: { id: string }; body: HouseSwitch; response: House };
+  'PUT /house/lights/{id}': { path: { id: string }; body: HouseOnOff; response: House };
+  'PUT /house/rooms/{id}/lights': { path: { id: string }; body: HouseOnOff; response: House };
   'POST /house/scenes/{id}/run': { path: { id: string }; response: House };
   'PUT /house/speakers/{id}': { path: { id: string }; body: HouseSpeakerInput; response: House };
+  'PUT /house/switches/{id}': { path: { id: string }; body: HouseOnOff; response: House };
   'PUT /house/thermostat': { body: HouseThermostatInput; response: House };
   'GET /house/things': { response: HouseThingList };
   'PUT /house/things/{id}': { path: { id: string }; body: HouseThingInput; response: House };
@@ -663,6 +664,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /house/rooms/{id}/lights': ['house'],
   'POST /house/scenes/{id}/run': ['house'],
   'PUT /house/speakers/{id}': ['house'],
+  'PUT /house/switches/{id}': ['house'],
   'PUT /house/thermostat': ['house'],
   'PUT /house/things/{id}': ['house'],
   'POST /house/vacuums/{id}/clean': ['house'],

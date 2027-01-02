@@ -3497,6 +3497,66 @@ export interface HouseSpeaker {
   isUnreachable?: boolean;
 }
 /**
+ * HouseSwitch is a switch or a helper toggle from Home Assistant: on or off.
+ */
+export interface HouseSwitch {
+  id: string;
+  name: string;
+  /**
+   * Room and RoomID are its area's; left out when Home Assistant has put
+   * it in none.
+   */
+  room?: string;
+  roomId?: string;
+  isOn: boolean;
+  /**
+   * NeedsPin says changing it takes a parent's PIN. It starts on; a
+   * parent clears it per switch.
+   */
+  needsPin: boolean;
+  /**
+   * IsUnreachable says Home Assistant cannot reach it just now; what else
+   * it says is its last known or nothing.
+   */
+  isUnreachable?: boolean;
+}
+/**
+ * HouseSensor is a sensor, read and never changed here. A reading has Value
+ * and Unit; a yes or no sensor has IsOn (open, moving, wet, smoke).
+ */
+export interface HouseSensor {
+  id: string;
+  name: string;
+  /**
+   * Room and RoomID are its area's; left out when Home Assistant has put
+   * it in none.
+   */
+  room?: string;
+  roomId?: string;
+  /**
+   * What is what it measures. Other is kept so a later kind does not
+   * break a screen; the server sends none today.
+   */
+  what: 'temperature' | 'humidity' | 'battery' | 'power' | 'light_level' | 'air' | 'door' | 'window' | 'motion' | 'leak' | 'smoke' | 'other';
+  /**
+   * Value is a number as text with at most one decimal, such as "21.5".
+   */
+  value?: string;
+  /**
+   * Unit is as Home Assistant says it, such as "°F" or "%".
+   */
+  unit?: string;
+  /**
+   * IsOn is a yes or no sensor's answer, left out for a reading.
+   */
+  isOn?: boolean;
+  /**
+   * IsUnreachable says Home Assistant cannot reach it just now; what else
+   * it says is its last known or nothing.
+   */
+  isUnreachable?: boolean;
+}
+/**
  * HouseCamera is a camera. The list carries no picture and no address: the
  * picture is GET /house/cameras/{id}/snapshot, which the server fetches.
  */
@@ -3682,7 +3742,7 @@ export interface HouseSignals {
 /**
  * House is the house as the screens draw it, from what Home Assistant last
  * said, less any part a parent has not shown to the reader (lights, scenes,
- * speakers, cameras or signals, or the whole). IsConnected is whether Home Assistant
+ * speakers, cameras, signals, vacuums, switches or sensors, or the whole). IsConnected is whether Home Assistant
  * is connected now, not whether devices are kept: when it is false the lists are
  * what an earlier read kept, and empty before the first. That is an answer, not a refusal.
  */
@@ -3699,6 +3759,12 @@ export interface House {
    */
   vacuums: HouseVacuum[];
   /**
+   * Switches and Sensors are each empty when there is none, or when the
+   * reader may not see them.
+   */
+  switches: HouseSwitch[];
+  sensors: HouseSensor[];
+  /**
    * Laundry and Bins are read from Home Assistant's sensors and never
    * changed here.
    * Each is left out when the house has no such sensor, or when the reader
@@ -3713,9 +3779,9 @@ export interface House {
   isMoreForParents: boolean;
 }
 /**
- * HouseSwitch turns a light, or every light in a room, on or off.
+ * HouseOnOff turns a light, a switch, or every light in a room, on or off.
  */
-export interface HouseSwitch {
+export interface HouseOnOff {
   isOn: boolean;
 }
 /**
@@ -3759,7 +3825,7 @@ export interface HouseThing {
   /**
    * Kind is what it is.
    */
-  kind: 'light' | 'scene' | 'speaker' | 'lock' | 'garage' | 'climate' | 'vacuum';
+  kind: 'light' | 'scene' | 'speaker' | 'lock' | 'garage' | 'climate' | 'vacuum' | 'switch';
   /**
    * Room is the room's name, for a light or a speaker that has one.
    */

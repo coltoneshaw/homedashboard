@@ -68,6 +68,7 @@ type Attrs struct {
 	Artist      string   `json:"media_artist"`
 	DeviceClass string   `json:"device_class"`
 	Battery     *float64 `json:"battery_level"`
+	Unit        string   `json:"unit_of_measurement"`
 	// Features is the entity's supported_features, a sum of flags.
 	Features int64 `json:"supported_features"`
 }
@@ -82,8 +83,8 @@ func (a *Attrs) UnmarshalJSON(raw []byte) error {
 	}
 	*a = Attrs{
 		Name: text(all["friendly_name"]), Title: text(all["media_title"]), Artist: text(all["media_artist"]),
-		DeviceClass: text(all["device_class"]),
-		Target:      number(all["temperature"]), MinutesLeft: number(all["minutes_left"]),
+		DeviceClass: text(all["device_class"]), Unit: text(all["unit_of_measurement"]),
+		Target: number(all["temperature"]), MinutesLeft: number(all["minutes_left"]),
 		MinTemp: number(all["min_temp"]), MaxTemp: number(all["max_temp"]), Current: number(all["current_temperature"]),
 		Volume: number(all["volume_level"]), Battery: number(all["battery_level"]),
 	}
@@ -181,20 +182,20 @@ func readStates(raw []json.RawMessage) (all []Entity, skipped int) {
 	return all, skipped
 }
 
-// namesTemplate is the one template that names the area of each light and
-// speaker, the battery of each vacuum that keeps it on a sensor of its
+// namesTemplate is the one template that names the area of each light,
+// speaker, switch and sensor, the battery of each vacuum that keeps it on a sensor of its
 // device (a sensor whose device_class is battery), as newer vacuums do, and
 // every area of the house by its id, lights or none.
 const namesTemplate = `{% set ns = namespace(a={}, b={}, r={}) %}` +
-	`{% for s in states.light | list + states.media_player | list %}{% set ns.a = dict(ns.a, **{s.entity_id: area_name(s.entity_id)}) %}{% endfor %}` +
+	`{% for s in states.light | list + states.media_player | list + states.switch | list + states.input_boolean | list + states.sensor | list + states.binary_sensor | list %}{% set ns.a = dict(ns.a, **{s.entity_id: area_name(s.entity_id)}) %}{% endfor %}` +
 	`{% for v in states.vacuum %}{% set d = device_id(v.entity_id) %}{% if d %}{% for e in device_entities(d) %}` +
 	`{% if e.startswith('sensor.') and is_state_attr(e, 'device_class', 'battery') and v.entity_id not in ns.b %}` +
 	`{% set ns.b = dict(ns.b, **{v.entity_id: states(e)}) %}{% endif %}{% endfor %}{% endif %}{% endfor %}` +
 	`{% for r in areas() %}{% set ns.r = dict(ns.r, **{r: area_name(r)}) %}{% endfor %}` +
 	`{{ {'areas': ns.a, 'batteries': ns.b, 'rooms': ns.r} | tojson }}`
 
-// names is what the one template says: the area of each light and speaker
-// that has one, and the battery sensor's state of each vacuum that has one,
+// names is what the one template says: the area of each light, speaker,
+// switch and sensor that has one, and the battery sensor's state of each vacuum that has one,
 // both by Entity id, and the name of every area by its id.
 type names struct {
 	areas     map[string]string

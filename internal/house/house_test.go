@@ -256,6 +256,28 @@ func speaker(t *testing.T, h wire.House, id string) wire.HouseSpeaker {
 	return wire.HouseSpeaker{}
 }
 
+func houseSwitch(t *testing.T, h wire.House, id string) wire.HouseSwitch {
+	t.Helper()
+	for _, sw := range h.Switches {
+		if sw.ID == id {
+			return sw
+		}
+	}
+	t.Fatalf("no switch %s", id)
+	return wire.HouseSwitch{}
+}
+
+func sensor(t *testing.T, h wire.House, id string) wire.HouseSensor {
+	t.Helper()
+	for _, se := range h.Sensors {
+		if se.ID == id {
+			return se
+		}
+	}
+	t.Fatalf("no sensor %s", id)
+	return wire.HouseSensor{}
+}
+
 func door(t *testing.T, h wire.House, id string) wire.HouseDoor {
 	t.Helper()
 	for _, d := range h.Signals.Doors {
@@ -364,6 +386,34 @@ func TestTheSyncFillsTheHouse(t *testing.T) {
 	if got.Laundry == nil || !got.Laundry.IsWasherWaiting || got.Laundry.IsDryerRunning || got.Laundry.MinutesLeft != nil || got.Bins == nil || got.Bins.AreOut {
 		t.Errorf("laundry and bins: %+v %+v", got.Laundry, got.Bins)
 	}
+	// The washer, the dryer and the bins are not sensors as well.
+	if len(got.Switches) != 2 || len(got.Sensors) != 5 {
+		t.Fatalf("%d switches, %d sensors: %+v %+v", len(got.Switches), len(got.Sensors), got.Switches, got.Sensors)
+	}
+	if sw := houseSwitch(t, got, "switch.kitchen_coffee"); sw.Name != "Coffee maker" || sw.Room != "Kitchen" || sw.RoomID != "kitchen" || sw.IsOn || !sw.NeedsPin {
+		t.Errorf("a switch: %+v", sw)
+	}
+	if sw := houseSwitch(t, got, "input_boolean.living_heater"); sw.Room != "Living room" || !sw.NeedsPin {
+		t.Errorf("a helper switch: %+v", sw)
+	}
+	if se := sensor(t, got, "sensor.kitchen_temperature"); se.What != "temperature" || se.Value != "68.4" || se.Unit != "°F" || se.IsOn != nil || se.Room != "Kitchen" {
+		t.Errorf("a temperature: %+v", se)
+	}
+	if se := sensor(t, got, "sensor.living_humidity"); se.What != "humidity" || se.Value != "41" || se.Unit != "%" {
+		t.Errorf("a humidity: %+v", se)
+	}
+	for _, tc := range []struct {
+		id, what string
+		on       bool
+	}{
+		{"binary_sensor.hall_front_door", "door", false},
+		{"binary_sensor.hall_motion", "motion", true},
+		{"binary_sensor.kitchen_leak", "leak", false},
+	} {
+		if se := sensor(t, got, tc.id); se.What != tc.what || se.IsOn == nil || *se.IsOn != tc.on || se.Value != "" || se.Unit != "" {
+			t.Errorf("%s: %+v", tc.id, se)
+		}
+	}
 
 	// Nothing about where Home Assistant or a camera is leaves the server.
 	resp := apitest.Do(t, wall, http.MethodGet, housePath, nil)
@@ -442,14 +492,15 @@ func TestWhoMayChangeWhat(t *testing.T) {
 			body               any
 			asked              bool
 		}{
-			{"a light", http.MethodPut, "/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true}, false},
-			{"a room of lights", http.MethodPut, "/rooms/kitchen/lights", wire.HouseSwitch{IsOn: true}, false},
+			{"a light", http.MethodPut, "/lights/light.kitchen_counter", wire.HouseOnOff{IsOn: true}, false},
+			{"a room of lights", http.MethodPut, "/rooms/kitchen/lights", wire.HouseOnOff{IsOn: true}, false},
 			{"a speaker", http.MethodPut, "/speakers/media_player.kitchen", wire.HouseSpeakerInput{Volume: new(55)}, false},
 			{"a door", http.MethodPut, "/doors/lock.back_door", wire.HouseLockInput{IsLocked: true}, true},
 			{"the garage", http.MethodPut, "/garage", wire.HouseGarageInput{IsOpen: false}, true},
 			{"the thermostat", http.MethodPut, "/thermostat", wire.HouseThermostatInput{Target: 66}, true},
 			{"a scene", http.MethodPost, "/scenes/scene.movie_night/run", nil, true},
 			{"a vacuum", http.MethodPost, "/vacuums/vacuum.robot_vacuum/run", wire.HouseVacuumRun{Action: "start"}, false},
+			{"a switch", http.MethodPut, "/switches/input_boolean.living_heater", wire.HouseOnOff{IsOn: true}, true},
 			{"a vacuum's rooms", http.MethodPost, "/vacuums/vacuum.robot_vacuum/clean", wire.HouseVacuumClean{RoomIDs: []string{"kitchen"}}, false},
 		} {
 			t.Run(w.name+" changes "+thing.name, func(t *testing.T) {
@@ -495,7 +546,7 @@ func TestWhoMayChangeWhat(t *testing.T) {
 		by := wall.With("X-Signed-In", "yes")
 		by.SetCookie(auth.PinCookieName, token)
 		apitest.WantStatus(t, apitest.Do(t, by, http.MethodPut, "/api/v1/session/lock", wire.ScreenLock{IsLocked: true}), http.StatusOK)
-		apitest.WantStatus(t, send(t, wall, http.MethodPut, "/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true}), http.StatusLocked)
+		apitest.WantStatus(t, send(t, wall, http.MethodPut, "/lights/light.kitchen_counter", wire.HouseOnOff{IsOn: true}), http.StatusLocked)
 		if len(ha.sent()) != 0 {
 			t.Errorf("a locked wall reached Home Assistant: %v", ha.sent())
 		}
@@ -545,7 +596,7 @@ func TestAHouseHomeAssistantTurnsAwayAndOneNotSetUp(t *testing.T) {
 		env := moduletest.New(t, apitest.WithSecrets(map[string]map[string]string{house.Key: {"TOKEN": "wrong"}}))
 		env.Seeded(t)
 		setAddress(t, env, ha.URL)
-		resp := send(t, env.AsParent(t), http.MethodPut, "/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true})
+		resp := send(t, env.AsParent(t), http.MethodPut, "/lights/light.kitchen_counter", wire.HouseOnOff{IsOn: true})
 		if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "Home Assistant turned the token away." {
 			t.Errorf("said %q", got)
 		}
@@ -554,7 +605,7 @@ func TestAHouseHomeAssistantTurnsAwayAndOneNotSetUp(t *testing.T) {
 		t.Parallel()
 		env := moduletest.New(t)
 		env.Seeded(t)
-		resp := send(t, env.AsParent(t), http.MethodPut, "/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true})
+		resp := send(t, env.AsParent(t), http.MethodPut, "/lights/light.kitchen_counter", wire.HouseOnOff{IsOn: true})
 		if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "Home Assistant is not set up yet." {
 			t.Errorf("said %q", got)
 		}
@@ -575,7 +626,7 @@ func TestASyncDoesNotUndoAChangeMadeWhileItRead(t *testing.T) {
 		done <- apitest.Do(t, parent, http.MethodPost, "/api/v1/integrations/"+house.Key+"/sync", nil)
 	}()
 	<-ha.reading
-	resp := send(t, parent, http.MethodPut, "/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true})
+	resp := send(t, parent, http.MethodPut, "/lights/light.kitchen_counter", wire.HouseOnOff{IsOn: true})
 	close(ha.hold)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	apitest.WantStatus(t, <-done, http.StatusOK)
@@ -628,7 +679,7 @@ func TestChangesToLightsRoomsSpeakersAndHeat(t *testing.T) {
 	wall := env.AsDevice(t)
 	parent := env.AsParent(t)
 
-	apitest.WantStatus(t, send(t, wall, http.MethodPut, "/rooms/kitchen/lights", wire.HouseSwitch{IsOn: false}), http.StatusOK)
+	apitest.WantStatus(t, send(t, wall, http.MethodPut, "/rooms/kitchen/lights", wire.HouseOnOff{IsOn: false}), http.StatusOK)
 	for _, l := range readHouse(t, wall).Lights {
 		if l.RoomID == "kitchen" && l.IsOn {
 			t.Errorf("%s is on after the room went off", l.ID)
@@ -637,9 +688,9 @@ func TestChangesToLightsRoomsSpeakersAndHeat(t *testing.T) {
 	if got := readHouse(t, wall).Signals.LightsLeftOn; got != 5 {
 		t.Errorf("%d lights left on, want 5", got)
 	}
-	resp := send(t, wall, http.MethodPut, "/rooms/attic/lights", wire.HouseSwitch{IsOn: true})
+	resp := send(t, wall, http.MethodPut, "/rooms/attic/lights", wire.HouseOnOff{IsOn: true})
 	apitest.WantStatus(t, resp, http.StatusNotFound)
-	resp = send(t, wall, http.MethodPut, "/lights/media_player.kitchen", wire.HouseSwitch{IsOn: true})
+	resp = send(t, wall, http.MethodPut, "/lights/media_player.kitchen", wire.HouseOnOff{IsOn: true})
 	apitest.WantStatus(t, resp, http.StatusNotFound)
 
 	apitest.WantStatus(t, send(t, wall, http.MethodPut, "/speakers/media_player.living_room",
@@ -709,6 +760,10 @@ func TestAParentChoosesWhatAsksForThePIN(t *testing.T) {
 		{"clearing a scene with a write token", "scene.movie_night", false, func(e *apitest.Env) *apitest.Client { return e.AsService(t, "write") }, http.StatusForbidden},
 		{"marking a vacuum", "vacuum.robot_vacuum", true, func(e *apitest.Env) *apitest.Client { return e.AsParent(t) }, http.StatusOK},
 		{"marking a vacuum as a kid", "vacuum.robot_vacuum", true, func(e *apitest.Env) *apitest.Client { return kid(t, e) }, http.StatusForbidden},
+		{"clearing a switch", "switch.kitchen_coffee", false, func(e *apitest.Env) *apitest.Client { return e.AsParent(t) }, http.StatusOK},
+		{"clearing a switch as a kid", "switch.kitchen_coffee", false, func(e *apitest.Env) *apitest.Client { return kid(t, e) }, http.StatusForbidden},
+		{"a reading", "sensor.kitchen_temperature", true, func(e *apitest.Env) *apitest.Client { return e.AsParentWithPIN(t) }, http.StatusNotFound},
+		{"a door contact", "binary_sensor.hall_front_door", false, func(e *apitest.Env) *apitest.Client { return e.AsParentWithPIN(t) }, http.StatusNotFound},
 		{"a camera", "camera.driveway", true, func(e *apitest.Env) *apitest.Client { return e.AsParentWithPIN(t) }, http.StatusNotFound},
 		{"a sensor", "binary_sensor.bins_out", true, func(e *apitest.Env) *apitest.Client { return e.AsParentWithPIN(t) }, http.StatusNotFound},
 		{"nothing", "light.nowhere", true, func(e *apitest.Env) *apitest.Client { return e.AsParentWithPIN(t) }, http.StatusNotFound},
@@ -735,6 +790,25 @@ func TestAParentChoosesWhatAsksForThePIN(t *testing.T) {
 		syncHouse(t, env)
 		apitest.WantStatus(t, send(t, fi, http.MethodPost, "/scenes/scene.movie_night/run", nil), http.StatusOK)
 		wantParentNeeded(t, send(t, fi, http.MethodPost, "/scenes/scene.bedtime/run", nil))
+	})
+	t.Run("a switch asks a kid for the PIN until a parent clears it", func(t *testing.T) {
+		t.Parallel()
+		env, ha := syncedWorld(t)
+		fi := kid(t, env)
+		on := wire.HouseOnOff{IsOn: true}
+		wantParentNeeded(t, send(t, fi, http.MethodPut, "/switches/switch.kitchen_coffee", on))
+		apitest.WantStatus(t, send(t, env.AsParent(t), http.MethodPut, "/things/switch.kitchen_coffee", wire.HouseThingInput{NeedsPin: false}), http.StatusOK)
+		resp := send(t, fi, http.MethodPut, "/switches/switch.kitchen_coffee", on)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		if sw := houseSwitch(t, apitest.Decode[wire.House](t, resp), "switch.kitchen_coffee"); !sw.IsOn || sw.NeedsPin {
+			t.Errorf("the switch: %+v", sw)
+		}
+		apitest.WantStatus(t, send(t, env.AsParentWithPIN(t), http.MethodPut, "/switches/input_boolean.living_heater", on), http.StatusOK)
+		if sent := ha.sent(); !slices.Equal(sent, []string{"switch/turn_on", "input_boolean/turn_on"}) {
+			t.Errorf("sent %v", sent)
+		}
+		apitest.WantStatus(t, send(t, env.AsParentWithPIN(t), http.MethodPut, "/switches/sensor.kitchen_temperature", on), http.StatusNotFound)
+		apitest.WantStatus(t, send(t, env.AsParentWithPIN(t), http.MethodPut, "/switches/light.kitchen_counter", on), http.StatusNotFound)
 	})
 	t.Run("a vacuum marked asks a kid for the PIN, and clearing it takes no PIN", func(t *testing.T) {
 		t.Parallel()
@@ -810,14 +884,14 @@ func TestAChangeAtTheDoorIsInTheLogOfWhoMadeIt(t *testing.T) {
 		}
 	}
 	// Changing a light says nothing in anyone's log.
-	apitest.WantStatus(t, send(t, parent, http.MethodPut, "/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true}), http.StatusOK)
+	apitest.WantStatus(t, send(t, parent, http.MethodPut, "/lights/light.kitchen_counter", wire.HouseOnOff{IsOn: true}), http.StatusOK)
 }
 
 func TestAChangeTellsTheScreens(t *testing.T) {
 	t.Parallel()
 	env, _ := syncedWorld(t)
 	published := env.Published(t)
-	apitest.WantStatus(t, send(t, env.AsDevice(t), http.MethodPut, "/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true}), http.StatusOK)
+	apitest.WantStatus(t, send(t, env.AsDevice(t), http.MethodPut, "/lights/light.kitchen_counter", wire.HouseOnOff{IsOn: true}), http.StatusOK)
 	if got := published(); !slices.Contains(got, "house.changed: house") {
 		t.Errorf("published %v", got)
 	}
@@ -839,7 +913,7 @@ func TestAThingHomeAssistantDropsIsHiddenAndComesBackAsAParentLeftIt(t *testing.
 			t.Error("a light Home Assistant dropped is still shown")
 		}
 	}
-	apitest.WantStatus(t, send(t, wall, http.MethodPut, "/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true}), http.StatusNotFound)
+	apitest.WantStatus(t, send(t, wall, http.MethodPut, "/lights/light.kitchen_counter", wire.HouseOnOff{IsOn: true}), http.StatusNotFound)
 	apitest.WantStatus(t, send(t, parent, http.MethodPut, "/things/light.kitchen_counter", wire.HouseThingInput{NeedsPin: false}), http.StatusNotFound)
 
 	// It comes back as the parent left it, and the scene never left.
@@ -963,8 +1037,8 @@ func TestEveryChangeIsInTheLogByName(t *testing.T) {
 		body         any
 		title        string
 	}{
-		{func() *apitest.Client { return env.AsDevice(t) }, http.MethodPut, "/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true}, "Turned on Counter in Kitchen"},
-		{func() *apitest.Client { return env.AsDevice(t) }, http.MethodPut, "/rooms/kitchen/lights", wire.HouseSwitch{IsOn: false}, "Turned off the Kitchen lights"},
+		{func() *apitest.Client { return env.AsDevice(t) }, http.MethodPut, "/lights/light.kitchen_counter", wire.HouseOnOff{IsOn: true}, "Turned on Counter in Kitchen"},
+		{func() *apitest.Client { return env.AsDevice(t) }, http.MethodPut, "/rooms/kitchen/lights", wire.HouseOnOff{IsOn: false}, "Turned off the Kitchen lights"},
 		{func() *apitest.Client { return env.AsDevice(t) }, http.MethodPut, "/speakers/media_player.kitchen", wire.HouseSpeakerInput{Volume: new(30)}, "Changed Kitchen speaker"},
 		{func() *apitest.Client { return env.AsParent(t) }, http.MethodPost, "/scenes/scene.movie_night/run", nil, "Ran the scene Movie night"},
 		{func() *apitest.Client { return env.AsParent(t) }, http.MethodPut, "/doors/lock.back_door", wire.HouseLockInput{IsLocked: true}, "Locked Back door"},
@@ -975,6 +1049,7 @@ func TestEveryChangeIsInTheLogByName(t *testing.T) {
 		{func() *apitest.Client { return env.AsDevice(t) }, http.MethodPost, "/vacuums/vacuum.robot_vacuum/run", wire.HouseVacuumRun{Action: "home"}, "Sent Robot vacuum home"},
 		{func() *apitest.Client { return env.AsParent(t) }, http.MethodPut, "/vacuums/vacuum.robot_vacuum/rooms", wire.HouseVacuumRoomsInput{RoomIDs: []string{"kitchen", "hall", "living_room"}}, "Chose the rooms Robot vacuum cleans"},
 		{func() *apitest.Client { return env.AsDevice(t) }, http.MethodPost, "/vacuums/vacuum.robot_vacuum/clean", wire.HouseVacuumClean{RoomIDs: []string{"kitchen", "hall", "living_room"}}, "Sent Robot vacuum to clean Kitchen, Hall and Living room"},
+		{func() *apitest.Client { return env.AsParentWithPIN(t) }, http.MethodPut, "/switches/input_boolean.living_heater", wire.HouseOnOff{IsOn: true}, "Turned on Space heater in Living room"},
 		{func() *apitest.Client { return env.AsParentWithPIN(t) }, http.MethodPut, "/things/lock.front_door", wire.HouseThingInput{NeedsPin: false}, "Cleared the PIN on Front door"},
 		{func() *apitest.Client { return env.AsParent(t) }, http.MethodPut, "/things/light.kitchen_counter", wire.HouseThingInput{NeedsPin: true}, "Set Counter to ask for the PIN"},
 	} {
@@ -1002,7 +1077,7 @@ func TestEveryChangeIsInTheLogByName(t *testing.T) {
 	}
 	// A change Home Assistant did not take is there too, as refused.
 	ha.down.Store(true)
-	apitest.WantStatus(t, send(t, env.AsDevice(t), http.MethodPut, "/lights/light.kitchen_ceiling", wire.HouseSwitch{IsOn: false}), http.StatusConflict)
+	apitest.WantStatus(t, send(t, env.AsDevice(t), http.MethodPut, "/lights/light.kitchen_ceiling", wire.HouseOnOff{IsOn: false}), http.StatusConflict)
 	var refused bool
 	for _, e := range houseLog(t, env) {
 		if e.Message == "Turned off Ceiling in Kitchen" && e.Level == "warn" && e.Detail == "Home Assistant did not answer." {
@@ -1040,11 +1115,11 @@ func TestAPartOfTheHouseAParentHidesIsNotSent(t *testing.T) {
 	}
 	// what each reader is sent when nothing is hidden, when the cameras are,
 	// and when the whole house is.
-	type sent struct{ lights, cameras, doors, vacuums int }
+	type sent struct{ lights, cameras, doors, vacuums, switches, sensors int }
 	all := func(v sent) map[string]sent {
 		return map[string]sent{"a kid": v, "a bare wall": v, "a kid locked wall": v, "a read token": v, "a write token": v}
 	}
-	everyone := sent{16, 5, 2, 1}
+	everyone := sent{16, 5, 2, 1, 2, 5}
 	notParents := map[string]bool{"a kid": true, "a bare wall": true, "a kid locked wall": true, "a read token": true, "a write token": true}
 	for _, tc := range []struct {
 		name  string
@@ -1053,10 +1128,12 @@ func TestAPartOfTheHouseAParentHidesIsNotSent(t *testing.T) {
 		more  map[string]bool
 	}{
 		{"nothing hidden", nil, all(everyone), nil},
-		{"the cameras hidden", map[string]string{"house.cameras": "parents"}, all(sent{16, 0, 2, 1}), notParents},
-		{"the signals hidden", map[string]string{"house.signals": "parents"}, all(sent{16, 5, 0, 1}), notParents},
-		{"the vacuum hidden", map[string]string{"house.vacuum": "parents"}, all(sent{16, 5, 2, 0}), notParents},
-		{"the whole house hidden", map[string]string{"house.all": "parents"}, all(sent{0, 0, 0, 0}), notParents},
+		{"the cameras hidden", map[string]string{"house.cameras": "parents"}, all(sent{16, 0, 2, 1, 2, 5}), notParents},
+		{"the signals hidden", map[string]string{"house.signals": "parents"}, all(sent{16, 5, 0, 1, 2, 5}), notParents},
+		{"the vacuum hidden", map[string]string{"house.vacuum": "parents"}, all(sent{16, 5, 2, 0, 2, 5}), notParents},
+		{"the switches hidden", map[string]string{"house.switches": "parents"}, all(sent{16, 5, 2, 1, 0, 5}), notParents},
+		{"the sensors hidden", map[string]string{"house.sensors": "parents"}, all(sent{16, 5, 2, 1, 2, 0}), notParents},
+		{"the whole house hidden", map[string]string{"house.all": "parents"}, all(sent{0, 0, 0, 0, 0, 0}), notParents},
 	} {
 		tc.want["a parent"], tc.want["a parent by the household sign-in"] = everyone, everyone
 		for _, r := range readers {
@@ -1072,8 +1149,10 @@ func TestAPartOfTheHouseAParentHidesIsNotSent(t *testing.T) {
 				}
 				got := readHouse(t, r.as(env))
 				want := tc.want[r.name]
-				if len(got.Lights) != want.lights || len(got.Cameras) != want.cameras || len(got.Signals.Doors) != want.doors || len(got.Vacuums) != want.vacuums {
-					t.Errorf("sent %d lights, %d cameras, %d doors, %d vacuums; want %+v", len(got.Lights), len(got.Cameras), len(got.Signals.Doors), len(got.Vacuums), want)
+				if len(got.Lights) != want.lights || len(got.Cameras) != want.cameras || len(got.Signals.Doors) != want.doors || len(got.Vacuums) != want.vacuums ||
+					len(got.Switches) != want.switches || len(got.Sensors) != want.sensors {
+					t.Errorf("sent %d lights, %d cameras, %d doors, %d vacuums, %d switches, %d sensors; want %+v", len(got.Lights), len(got.Cameras),
+						len(got.Signals.Doors), len(got.Vacuums), len(got.Switches), len(got.Sensors), want)
 				}
 				if got.IsMoreForParents != tc.more[r.name] {
 					t.Errorf("isMoreForParents is %v", got.IsMoreForParents)
@@ -1096,10 +1175,11 @@ func TestAPartOfTheHouseAParentHidesIsNotSent(t *testing.T) {
 				}{
 					{http.MethodPut, "/doors/lock.back_door", wire.HouseLockInput{IsLocked: true}, "signals"},
 					{http.MethodPut, "/garage", wire.HouseGarageInput{IsOpen: false}, "signals"},
-					{http.MethodPut, "/lights/light.kitchen_counter", wire.HouseSwitch{IsOn: true}, "lights"},
-					{http.MethodPut, "/rooms/kitchen/lights", wire.HouseSwitch{IsOn: true}, "lights"},
+					{http.MethodPut, "/lights/light.kitchen_counter", wire.HouseOnOff{IsOn: true}, "lights"},
+					{http.MethodPut, "/rooms/kitchen/lights", wire.HouseOnOff{IsOn: true}, "lights"},
 					{http.MethodPost, "/vacuums/vacuum.robot_vacuum/run", wire.HouseVacuumRun{Action: "start"}, "vacuum"},
 					{http.MethodPost, "/vacuums/vacuum.robot_vacuum/clean", wire.HouseVacuumClean{RoomIDs: []string{"kitchen"}}, "vacuum"},
+					{http.MethodPut, "/switches/switch.kitchen_coffee", wire.HouseOnOff{IsOn: true}, "switches"},
 				} {
 					status := http.StatusOK
 					switch {
@@ -1107,9 +1187,9 @@ func TestAPartOfTheHouseAParentHidesIsNotSent(t *testing.T) {
 						// The lock answers before the rule on what is seen or the PIN.
 						status = http.StatusLocked
 					case tc.name == "the whole house hidden" || (tc.name == "the signals hidden" && ch.part == "signals") ||
-						(tc.name == "the vacuum hidden" && ch.part == "vacuum"):
+						(tc.name == "the vacuum hidden" && ch.part == "vacuum") || (tc.name == "the switches hidden" && ch.part == "switches"):
 						status = http.StatusNotFound
-					case ch.part == "signals":
+					case ch.part == "signals" || ch.part == "switches":
 						// Seen, so it asks for the PIN these readers do not have.
 						status = http.StatusForbidden
 					}
@@ -1450,7 +1530,7 @@ func TestParentsSeeEveryThingThatCanAskForThePIN(t *testing.T) {
 			t.Errorf("%s is gone", th.ID)
 		}
 	}
-	if want := map[string]int{"light": 16, "scene": 4, "speaker": 3, "lock": 2, "garage": 1, "climate": 1, "vacuum": 1}; !maps.Equal(kinds, want) {
+	if want := map[string]int{"light": 16, "scene": 4, "speaker": 3, "lock": 2, "garage": 1, "climate": 1, "vacuum": 1, "switch": 2}; !maps.Equal(kinds, want) {
 		t.Errorf("kinds %v, want %v", kinds, want)
 	}
 	if bedtime := slices.IndexFunc(got.Things, func(th wire.HouseThing) bool { return th.ID == "scene.bedtime" }); bedtime < 0 || !got.Things[bedtime].NeedsPin {
@@ -1690,7 +1770,11 @@ func TestAThingHomeAssistantCannotReachIsUnreachable(t *testing.T) {
 {"entity_id":"lock.front_door","state":"unavailable","attributes":{"friendly_name":"Front door"}},
 {"entity_id":"cover.garage_door","state":"unavailable","attributes":{"friendly_name":"Garage","device_class":"garage"}},
 {"entity_id":"climate.house","state":"unavailable","attributes":{"friendly_name":"Heat"}},
-{"entity_id":"vacuum.robot_vacuum","state":"unavailable","attributes":{"friendly_name":"Robot vacuum"}}
+{"entity_id":"vacuum.robot_vacuum","state":"unavailable","attributes":{"friendly_name":"Robot vacuum"}},
+{"entity_id":"switch.heater","state":"unavailable","attributes":{"friendly_name":"Heater"}},
+{"entity_id":"input_boolean.guest","state":"on","attributes":{"friendly_name":"Guest"}},
+{"entity_id":"sensor.temp","state":"unavailable","attributes":{"friendly_name":"Temp","device_class":"temperature","unit_of_measurement":"°F"}},
+{"entity_id":"binary_sensor.door","state":"unknown","attributes":{"friendly_name":"Door","device_class":"door"}}
 ]`)
 	ha := newStand(t)
 	ha.states.Store(&body)
@@ -1708,6 +1792,12 @@ func TestAThingHomeAssistantCannotReachIsUnreachable(t *testing.T) {
 		{"an unavailable door", door(t, h, "lock.front_door").IsUnreachable, true},
 		{"an unavailable garage", h.Signals.Garage != nil && h.Signals.Garage.IsUnreachable, true},
 		{"an unavailable heat with no numbers", h.Signals.Thermostat != nil && h.Signals.Thermostat.IsUnreachable, true},
+		{"an unavailable switch", houseSwitch(t, h, "switch.heater").IsUnreachable, true},
+		{"a switch that is on", houseSwitch(t, h, "input_boolean.guest").IsUnreachable, false},
+		{"an unavailable reading", sensor(t, h, "sensor.temp").IsUnreachable, true},
+		{"an unknown door contact", sensor(t, h, "binary_sensor.door").IsUnreachable, true},
+		{"an unreachable switch counted as on", houseSwitch(t, h, "switch.heater").IsOn, false},
+		{"an unreachable reading with a value", sensor(t, h, "sensor.temp").Value != "" || sensor(t, h, "binary_sensor.door").IsOn != nil, false},
 	} {
 		if tc.got != tc.want {
 			t.Errorf("%s: unreachable %v, want %v", tc.name, tc.got, tc.want)

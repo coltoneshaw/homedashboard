@@ -1,10 +1,10 @@
 # House
 
-The House screen on real data: lights by room, scenes, speakers, cameras, the doors, the garage, the heating, the laundry, the bins and a robot vacuum. `internal/house` is the server, `internal/mock/homeassistant` the stand-in anyone can run, `web/src/modules/house` the screens.
+The House screen on real data: lights by room, scenes, speakers, cameras, the doors, the garage, the heating, the laundry, the bins, a robot vacuum, switches and sensors. `internal/house` is the server, `internal/mock/homeassistant` the stand-in anyone can run, `web/src/modules/house` the screens.
 
 ## Where the truth is
 
-Home Assistant. `home_assistant` is an integration (`docs/integrations.md`): the address is a setting a parent types in Admin, the token a secret (`INTEGRATION_HOME_ASSISTANT_TOKEN`, or typed in Admin). The sync reads `GET /api/states` and one template for the areas of lights and speakers, every 5 minutes and every minute while a House screen is open, and keeps the result in `house_devices` so a screen reads without asking.
+Home Assistant. `home_assistant` is an integration (`docs/integrations.md`): the address is a setting a parent types in Admin, the token a secret (`INTEGRATION_HOME_ASSISTANT_TOKEN`, or typed in Admin). The sync reads `GET /api/states` and one template for the areas of lights, speakers, switches and sensors, every 5 minutes and every minute while a House screen is open, and keeps the result in `house_devices` so a screen reads without asking.
 
 `hub.go` is the one file that knows Home Assistant's REST API. A different way in is a different `hub`.
 
@@ -17,7 +17,7 @@ Home Assistant. `home_assistant` is an integration (`docs/integrations.md`): the
 
 ### Unreachable
 
-A light, speaker, door, the garage or the heating that Home Assistant says is `unavailable` or `unknown` is kept as unreachable (`state` in `house_devices`), not as off, stopped or unlocked, and `GET /house` sends it with `isUnreachable: true` (left out otherwise). It is not counted in the lights left on. A thermostat that cannot be reached often comes with no numbers; it is kept with none, its target and inside sent as 0, in the 50 to 90 range. The next read that reaches it clears the mark, and so does a change Home Assistant took. Scenes, cameras and the laundry and bins sensors have no such mark; a vacuum says it in its own state.
+A light, speaker, switch, sensor, door, the garage or the heating that Home Assistant says is `unavailable` or `unknown` is kept as unreachable (`state` in `house_devices`), not as off, stopped or unlocked, and `GET /house` sends it with `isUnreachable: true` (left out otherwise). It is not counted in the lights left on. A thermostat that cannot be reached often comes with no numbers; it is kept with none, its target and inside sent as 0, in the 50 to 90 range. The next read that reaches it clears the mark, and so does a change Home Assistant took. Scenes, cameras and the laundry and bins sensors have no such mark; a vacuum says it in its own state.
 
 | Home Assistant says | The house keeps |
 |---|---|
@@ -29,15 +29,33 @@ A light, speaker, door, the garage or the heating that Home Assistant says is `u
 | `cover.*` with `device_class: garage` | the garage |
 | `climate.*` with a target and a current temperature | the heating |
 | `vacuum.*` | a vacuum: its name, its state and its battery |
+| `switch.*`, `input_boolean.*` | a switch: on or off, in the room of its area (no room without one) |
+| `sensor.*` with a known `device_class` and a number for a state | a sensor reading (below) |
+| `binary_sensor.*` with a known `device_class` | a yes or no sensor (below) |
 | `binary_sensor.washer_waiting`, `binary_sensor.dryer_running` (its `minutes_left` attribute), `binary_sensor.bins_out` | the laundry and the bins, read only |
 
 A vacuum's state is Home Assistant's own (`docked`, `cleaning`, `paused`, `returning`, `idle`, `error`); `unavailable` and `unknown` are `unreachable`, and any other word is `idle`. Its battery is the `battery_level` attribute when the vacuum has one, as older vacuums do. Newer ones keep it on a sensor of the same device with `device_class: battery`, which the same one template that names the areas reads (`device_id` and `device_entities`). Without either, no battery is sent.
 
-The three sensors are helpers a household makes with those names. Nothing else is read, and nothing about where Home Assistant or a camera is leaves the server.
+The three sensors are helpers a household makes with those names. They are not sensors as well.
+
+### Sensors
+
+A sensor says `what` it is from Home Assistant's `device_class`. One of no class, or of a class not here, is left out.
+
+| `sensor.*` class | `what` | `binary_sensor.*` class | `what` |
+|---|---|---|---|
+| `temperature` | temperature | `door`, `garage_door` | door |
+| `humidity` | humidity | `window` | window |
+| `battery` | battery | `motion`, `occupancy` | motion |
+| `power` | power | `moisture` | leak |
+| `illuminance` | light_level | `smoke` | smoke |
+| `aqi`, `carbon_dioxide`, `pm25`, `pm10`, `volatile_organic_compounds`, `volatile_organic_compounds_parts` | air | | |
+
+A reading's `value` is its state as a number, rounded to one decimal and sent as text ("21.5", "41"); a state that is not a finite number under a billion is left out, unless it is unreachable, when it is kept with no value. `unit` is `unit_of_measurement`, plain text of at most 16 characters. A yes or no sensor sends `isOn` (open, moving, wet, smoke). Sensors are read only and never ask for a PIN. Nothing else is read, and nothing about where Home Assistant or a camera is leaves the server.
 
 ## A change
 
-`PUT /house/lights/{id}`, `/rooms/{id}/lights`, `/speakers/{id}`, `/doors/{id}`, `/garage`, `/thermostat`, `POST /house/scenes/{id}/run` `POST /house/vacuums/{id}/run` and `/clean` go to Home Assistant first. The copy changes only when it took; when it did not the answer is 409 ("Home Assistant did not answer.", "Home Assistant is not set up yet.", "Home Assistant turned the token away.") and nothing changes. A scene changes what Home Assistant says, so the house is read again straight after it. A vacuum's `action` is `start`, `pause` or `home` (`vacuum.start`, `vacuum.pause`, `vacuum.return_to_base`), sent in any state; its state is read again straight after, as a scene's is.
+`PUT /house/lights/{id}`, `/rooms/{id}/lights`, `/speakers/{id}`, `/doors/{id}`, `/garage`, `/thermostat`, `PUT /house/switches/{id}` (`switch.turn_on` or `input_boolean.turn_on`, and `turn_off`), `POST /house/scenes/{id}/run`, `POST /house/vacuums/{id}/run` and `/clean` go to Home Assistant first. The copy changes only when it took; when it did not the answer is 409 ("Home Assistant did not answer.", "Home Assistant is not set up yet.", "Home Assistant turned the token away.") and nothing changes. A scene changes what Home Assistant says, so the house is read again straight after it. A vacuum's `action` is `start`, `pause` or `home` (`vacuum.start`, `vacuum.pause`, `vacuum.return_to_base`), sent in any state; its state is read again straight after, as a scene's is.
 
 A sync that began reading before a change reached Home Assistant must not put the old value back. Every change that took is numbered in `house_hub.changes` inside the transaction that keeps it, and stamps its row; a sync notes the number before it reads and skips any row stamped after.
 
@@ -57,14 +75,14 @@ The stand-in sends areas with ids, one vacuum that can clean rooms, and answers 
 
 A parent chooses, thing by thing: every light, scene, speaker, door, vacuum, the garage and the heating has `needsPin`, set with `PUT /house/things/{id}` (a parent only). A change to a thing with `needsPin` takes a parent signed in by PIN or a PIN on the write (`pin.go`, the one rule); a kid, a bare wall and a token get the 403 `parent_needed` the app answers by asking for a PIN.
 
-A thing the sync finds new starts as its kind usually is: scenes, doors, the garage and the heating ask, lights, speakers and vacuums do not. The server cannot know what a Home Assistant scene does, so it never guesses a scene is harmless. A sync never changes a parent's choice.
+A thing the sync finds new starts as its kind usually is: scenes, doors, the garage, the heating and switches ask, lights, speakers and vacuums do not. The server cannot know what a Home Assistant scene does, so it never guesses a scene is harmless. A sync never changes a parent's choice.
 
 Two things a parent should know before clearing one:
 
 - A scene can lock or unlock doors and open the garage. Once its PIN is cleared, any kid, the bare wall and any write token can run it, and so can do all that it does.
 - A door, the garage or the heat with its PIN cleared can be changed by any write token, a kid and the bare wall, with no PIN at all.
 
-Clearing `needsPin` on a door, the garage or the heating takes the PIN on the write itself every time (`loosen.go`): a session a parent left open and a kid cannot loosen a lock's rule. A vacuum is not on that list: it opens nothing.
+Clearing `needsPin` on a door, the garage or the heating takes the PIN on the write itself every time (`loosen.go`): a session a parent left open and a kid cannot loosen a lock's rule. A vacuum is not on that list: it opens nothing. Nor is a switch.
 
 ## When Home Assistant stops saying a thing
 
@@ -72,7 +90,7 @@ The sync never deletes a thing, and never treats a short answer as a house with 
 
 ## Who sees what
 
-The house is a thing a parent can show or hide (Admin, Visibility): `house.all`, and in it `house.lights`, `house.scenes`, `house.speakers`, `house.cameras`, `house.signals` (the doors, the garage, the heat, the laundry and the bins) and `house.vacuum` (the vacuums and their maps). All start open. `GET /house` leaves out of its answer every part its reader may not see (and says only `isMoreForParents`), and a change to a thing in such a part answers 404, as for a thing that is not there. The House page itself is a thing too (`house.page`); hiding it does not hide the answer.
+The house is a thing a parent can show or hide (Admin, Visibility): `house.all`, and in it `house.lights`, `house.scenes`, `house.speakers`, `house.cameras`, `house.signals` (the doors, the garage, the heat, the laundry and the bins) `house.vacuum` (the vacuums and their maps), `house.switches` and `house.sensors`. All start open. `GET /house` leaves out of its answer every part its reader may not see (and says only `isMoreForParents`), and a change to a thing in such a part answers 404, as for a thing that is not there. The House page itself is a thing too (`house.page`); hiding it does not hide the answer.
 
 ## The heat's range
 
@@ -105,7 +123,7 @@ A vacuum's map is a camera in Home Assistant. A parent picks which camera with `
 
 ## The things that can ask for the PIN
 
-`GET /house/things` (a parent) lists every light, scene, speaker, door lock, vacuum, the garage and the thermostat with `needsPin`, for Admin: `kind` is `light`, `scene`, `speaker`, `lock`, `garage`, `climate` or `vacuum`. A thing Home Assistant has stopped saying is listed with `isGone`, so a parent can see what is remembered. Cameras and sensors have no PIN and are not listed. Choose with `PUT /house/things/{id}`.
+`GET /house/things` (a parent) lists every light, scene, speaker, switch, door lock, vacuum, the garage and the thermostat with `needsPin`, for Admin: `kind` is `light`, `scene`, `speaker`, `switch`, `lock`, `garage`, `climate` or `vacuum`. A thing Home Assistant has stopped saying is listed with `isGone`, so a parent can see what is remembered. Cameras and sensors have no PIN and are not listed. Choose with `PUT /house/things/{id}`.
 
 ## The doorbell
 
@@ -119,8 +137,8 @@ The notice names the door or camera and nothing else: never an address, a token 
 
 ## The log
 
-Every change is a line in Admin's Logs (`kit.Record`), by name and never by address: the light, room, scene, speaker, door, garage, heat or vacuum that was changed, who did it (the person, or the wall), and a change Home Assistant did not take, as refused. Every `needsPin` change is there too, with the thing's name and what it was set to. Locking or unlocking a door, opening or closing the garage, running a scene, setting the heat and starting, pausing, sending home or sending a vacuum to clean rooms also say so in the log of whoever did it (`kit.Logs`). The house is for the whole family, so that line carries no `Thing`: there is no rule that hides it.
+Every change is a line in Admin's Logs (`kit.Record`), by name and never by address: the light, room, scene, speaker, switch, door, garage, heat or vacuum that was changed, who did it (the person, or the wall), and a change Home Assistant did not take, as refused. Every `needsPin` change is there too, with the thing's name and what it was set to. Locking or unlocking a door, opening or closing the garage, running a scene, setting the heat and starting, pausing, sending home or sending a vacuum to clean rooms also say so in the log of whoever did it (`kit.Logs`). The house is for the whole family, so that line carries no `Thing`: there is no rule that hides it.
 
 ## Seed
 
-`make seed` writes the sample house (`sample.go`) as rows marked `is_sample`. They act like any other rows. The seeded scenes that only set lights and sound do not ask for a PIN, so a seeded house is usable by a kid; Bedtime, which locks up, does. The seeded vacuum is named Robot vacuum, docked, its battery on a sensor; it can clean rooms, and Kitchen, Hall and Living room are ticked. Its map is the camera Vacuum map, which is not among the seeded cameras. The first real sync deletes the seeded rows before it writes its own.
+`make seed` writes the sample house (`sample.go`) as rows marked `is_sample`. They act like any other rows. The seeded scenes that only set lights and sound do not ask for a PIN, so a seeded house is usable by a kid; Bedtime, which locks up, does. The seeded vacuum is named Robot vacuum, docked, its battery on a sensor; it can clean rooms, and Kitchen, Hall and Living room are ticked. Its map is the camera Vacuum map, which is not among the seeded cameras. The seeded switches are Coffee maker (Kitchen, no PIN) and Space heater (Living room, asks); the sensors a temperature and a leak sensor in the Kitchen, a humidity in the Living room and a door contact and a motion sensor in the Hall. The first real sync deletes the seeded rows before it writes its own.

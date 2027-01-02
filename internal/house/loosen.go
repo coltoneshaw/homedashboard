@@ -10,7 +10,7 @@ import (
 // camera shows no change and a sensor is only read.
 func settable(kind string) bool {
 	switch kind {
-	case kindLight, kindScene, kindSpeaker, kindLock, kindGarage, kindClimate, kindVacuum:
+	case kindLight, kindScene, kindSpeaker, kindLock, kindGarage, kindClimate, kindVacuum, kindSwitch:
 		return true
 	}
 	return false

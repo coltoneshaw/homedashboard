@@ -2696,6 +2696,8 @@ export function house(overrides: Partial<House> = {}): House {
     speakers: [houseSpeaker()],
     cameras: [{ id: 'camera.driveway', name: 'Driveway' }],
     vacuums: [],
+    switches: [],
+    sensors: [],
     signals: {
       doors: [houseDoor()],
       garage: { id: 'cover.garage', isOpen: false, needsPin: true },

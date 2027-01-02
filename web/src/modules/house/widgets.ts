@@ -30,6 +30,8 @@ const emptyState = {
     cameras: [],
     signals: { doors: [], lightsLeftOn: 0 },
     vacuums: [],
+    switches: [],
+    sensors: [],
     isMoreForParents: false,
   }),
 };

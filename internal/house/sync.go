@@ -191,10 +191,15 @@ func deviceOf(e *Entity, said names, at time.Time) (device, bool) {
 			return device{}, false
 		}
 		d.Kind, d.IsOn, d.NeedsPin = kindGarage, e.State == "open" || e.State == "opening", true
+	case "switch", "input_boolean":
+		d.Kind, d.IsOn, d.NeedsPin = kindSwitch, e.State == "on", true
+		d.RoomName, d.RoomKey = roomIfAny(said.areas[e.ID])
+	case "sensor":
+		return sensorOf(&d, e, sensorWhat, lost, said)
 	case "binary_sensor":
 		kind, ok := signalKinds[e.ID]
 		if !ok {
-			return device{}, false
+			return sensorOf(&d, e, binaryWhat, lost, said)
 		}
 		d.Kind, d.IsOn, d.State = kind, e.State == "on", nil
 		if kind == kindDryer && d.IsOn && e.Attrs.MinutesLeft != nil {
@@ -230,6 +235,88 @@ func deviceOf(e *Entity, said names, at time.Time) (device, bool) {
 		return device{}, false
 	}
 	return d, true
+}
+
+// sensorWhat is what a sensor measures, by Home Assistant's device_class.
+// A sensor of any other class is left out.
+var sensorWhat = map[string]string{
+	"temperature":                      "temperature",
+	"humidity":                         "humidity",
+	"battery":                          "battery",
+	"power":                            "power",
+	"illuminance":                      "light_level",
+	"aqi":                              "air",
+	"carbon_dioxide":                   "air",
+	"pm25":                             "air",
+	"pm10":                             "air",
+	"volatile_organic_compounds":       "air",
+	"volatile_organic_compounds_parts": "air",
+}
+
+// binaryWhat is what a yes or no sensor says, by Home Assistant's
+// device_class: open, moving, wet or smoke. Any other class is left out.
+var binaryWhat = map[string]string{
+	"door":        "door",
+	"garage_door": "door",
+	"window":      "window",
+	"motion":      "motion",
+	"occupancy":   "motion",
+	"moisture":    "leak",
+	"smoke":       "smoke",
+}
+
+// unitMax is the longest unit kept.
+const unitMax = 16
+
+// sensorOf fills a sensor from what Home Assistant says of it. A sensor of no
+// class in whats is left out, and so is a reading that is not a number. One
+// Home Assistant cannot reach is kept, unreachable, with no reading.
+func sensorOf(d *device, e *Entity, whats map[string]string, lost bool, said names) (device, bool) {
+	what, ok := whats[e.Attrs.DeviceClass]
+	if !ok {
+		return device{}, false
+	}
+	d.Kind, d.What = kindSensor, &what
+	d.RoomName, d.RoomKey = roomIfAny(said.areas[e.ID])
+	if lost {
+		return *d, true
+	}
+	if isBinary(e.ID) {
+		d.IsOn = e.State == "on"
+		return *d, true
+	}
+	value, ok := readingOf(e.State)
+	if !ok {
+		return device{}, false
+	}
+	d.Reading, d.Unit = &value, optional(e.Attrs.Unit, unitMax)
+	return *d, true
+}
+
+// readingOf is a sensor's state as a number with at most one decimal, as
+// text. False when it is not a finite number of a sane size.
+func readingOf(state string) (string, bool) {
+	f, err := strconv.ParseFloat(strings.TrimSpace(state), 64)
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || math.Abs(f) >= 1e9 {
+		return "", false
+	}
+	f = math.Round(f*10) / 10
+	if f == 0 {
+		f = 0 // no "-0"
+	}
+	return strconv.FormatFloat(f, 'f', -1, 64), true
+}
+
+// isBinary says an entity is a yes or no sensor.
+func isBinary(id string) bool { return strings.HasPrefix(id, "binary_sensor.") }
+
+// roomIfAny is the room of an area, or none when Home Assistant has put the
+// thing in no area: a switch or a sensor is not put in "Other".
+func roomIfAny(area string) (name, key *string) {
+	if plainText(area, nameMax) == "" {
+		return nil, nil
+	}
+	return roomOf(area)
 }
 
 // CleanAreaFeature is the flag in a vacuum's supported_features that says it

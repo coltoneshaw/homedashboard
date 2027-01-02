@@ -13,6 +13,7 @@ const kinds: Record<HouseThing['kind'], string> = {
   lock: 'Door lock',
   garage: 'Garage',
   climate: 'Heating',
+  switch: 'Switch',
   vacuum: 'Vacuum',
 };
 

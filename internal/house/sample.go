@@ -47,6 +47,29 @@ var sampleScenes = []sampleThing{
 // is usable by a kid. A scene Home Assistant adds asks until a parent clears it.
 var sampleScenesAsking = []string{"scene.bedtime"}
 
+var sampleSwitches = []sampleThing{
+	{"switch.kitchen_coffee", "Coffee maker", "Kitchen", false},
+	{"input_boolean.living_heater", "Space heater", "Living room", false},
+}
+
+// sampleSwitchesAsking are the seeded switches that ask for a parent's PIN:
+// the heater. A switch Home Assistant adds asks until a parent clears it.
+var sampleSwitchesAsking = []string{"input_boolean.living_heater"}
+
+// sampleSensor is a sensor of the sample house: a reading with its unit, or
+// a yes or no sensor with no unit.
+type sampleSensor struct {
+	id, name, area, class, state, unit string
+}
+
+var sampleSensors = []sampleSensor{
+	{"sensor.kitchen_temperature", "Kitchen temperature", "Kitchen", "temperature", "68.4", "°F"},
+	{"sensor.living_humidity", "Living room humidity", "Living room", "humidity", "41", "%"},
+	{"binary_sensor.hall_front_door", "Front door", "Hall", "door", "off", ""},
+	{"binary_sensor.hall_motion", "Hall motion", "Hall", "motion", "on", ""},
+	{"binary_sensor.kitchen_leak", "Under the sink", "Kitchen", "moisture", "off", ""},
+}
+
 type sampleSpeaker struct {
 	sampleThing
 	track, artist string
@@ -75,7 +98,7 @@ var sampleLocks = []sampleThing{
 // SampleStates is the house as Home Assistant's /api/states says it. The seed
 // writes the same entities as rows and the stand-in serves them.
 func SampleStates() []Entity {
-	out := make([]Entity, 0, len(sampleLights)+len(sampleScenes)+len(sampleSpeakers)+len(sampleCameras)+len(sampleLocks)+6)
+	out := make([]Entity, 0, len(sampleLights)+len(sampleScenes)+len(sampleSpeakers)+len(sampleCameras)+len(sampleLocks)+len(sampleSwitches)+len(sampleSensors)+6)
 	named := func(id, state, name string) Entity {
 		e := Entity{ID: id, State: state}
 		e.Attrs.Name = name
@@ -89,6 +112,14 @@ func SampleStates() []Entity {
 	}
 	for _, l := range sampleLights {
 		out = append(out, named(l.id, onOff(l.on), l.name))
+	}
+	for _, sw := range sampleSwitches {
+		out = append(out, named(sw.id, onOff(sw.on), sw.name))
+	}
+	for _, se := range sampleSensors {
+		e := named(se.id, se.state, se.name)
+		e.Attrs.DeviceClass, e.Attrs.Unit = se.class, se.unit
+		out = append(out, e)
 	}
 	for _, sc := range sampleScenes {
 		out = append(out, named(sc.id, "2026-12-20T09:00:00+00:00", sc.name))
@@ -129,7 +160,7 @@ func SampleStates() []Entity {
 	return out
 }
 
-// SampleAreas is the area of each sample light and speaker, as Home
+// SampleAreas is the area of each sample light, speaker, switch and sensor, as Home
 // Assistant's template says it. A light in no area is left out.
 func SampleAreas() map[string]string {
 	areas := map[string]string{}
@@ -140,6 +171,12 @@ func SampleAreas() map[string]string {
 	}
 	for _, sp := range sampleSpeakers {
 		areas[sp.id] = sp.area
+	}
+	for _, sw := range sampleSwitches {
+		areas[sw.id] = sw.area
+	}
+	for _, se := range sampleSensors {
+		areas[se.id] = se.area
 	}
 	return areas
 }
@@ -194,6 +231,9 @@ func sampleDevices(at time.Time) []device {
 		out[i].IsSample = true
 		if out[i].Kind == kindScene {
 			out[i].NeedsPin = slices.Contains(sampleScenesAsking, out[i].Key)
+		}
+		if out[i].Kind == kindSwitch {
+			out[i].NeedsPin = slices.Contains(sampleSwitchesAsking, out[i].Key)
 		}
 	}
 	return out

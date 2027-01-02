@@ -46,6 +46,8 @@ export const previewHouse: House = {
       hasMap: false,
     },
   ],
+  switches: [],
+  sensors: [],
   signals: {
     doors: [{ id: 'd', name: 'Front door', isLocked: true, needsPin: true }],
     garage: { id: 'g', isOpen: false, needsPin: true },
