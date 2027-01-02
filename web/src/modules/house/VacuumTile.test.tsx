@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, refuse, stubApi } from '@/test/renderUi';
@@ -77,5 +77,45 @@ describe('VacuumTile', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
     expect(await screen.findByText('Home Assistant did not answer.')).toBeInTheDocument();
+  });
+
+  describe('rooms', () => {
+    const rooms = [
+      { id: 'kitchen', name: 'Kitchen' },
+      { id: 'hall', name: 'Hall' },
+    ];
+
+    it('asks the server to clean the picked rooms, then says Cleaning with them', async () => {
+      let asked: unknown;
+      let now = houseVacuum({ rooms });
+      draw({
+        'GET /house': () => house({ vacuums: [now] }),
+        'POST /house/vacuums/{id}/clean': (call) => {
+          asked = { id: call.path['id'], body: call.body };
+          now = houseVacuum({ rooms, state: 'cleaning', cleaningRooms: ['Kitchen', 'Hall'] });
+          return house({ vacuums: [now] });
+        },
+      });
+      await userEvent.click(await screen.findByRole('button', { name: 'Rooms' }));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Kitchen' }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Hall' }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Clean 2 rooms' }));
+      expect(await screen.findByText('Cleaning')).toBeInTheDocument();
+      expect(await screen.findByText('Kitchen and Hall')).toBeInTheDocument();
+      expect(asked).toEqual({ id: 'vacuum.robot', body: { roomIds: ['kitchen', 'hall'] } });
+    });
+
+    it('says what the server said when the clean is refused', async () => {
+      draw({
+        'GET /house': () => house({ vacuums: [houseVacuum({ rooms })] }),
+        'POST /house/vacuums/{id}/clean': () => refuse(409, 'Home Assistant did not answer.'),
+      });
+      await userEvent.click(await screen.findByRole('button', { name: 'Rooms' }));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Kitchen' }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Clean 1 room' }));
+      expect(await screen.findByText('Home Assistant did not answer.')).toBeInTheDocument();
+    });
   });
 });
