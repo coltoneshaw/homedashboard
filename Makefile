@@ -75,6 +75,7 @@ GOVULNCHECK_VERSION   := v1.11.0
 GOTESTSUM_VERSION     := v1.13.0
 KUSTOMIZE_VERSION     := v5.8.3
 KUBECONFORM_VERSION   := v0.7.0
+HELM_VERSION          := v3.19.0
 # The Kubernetes version the manifests are checked against. One variable: set
 # it to the minor of the cluster the manifests are copied to.
 override K8S_VERSION           := 1.35.0
@@ -92,6 +93,7 @@ GOVULNCHECK   := $(TOOLS_DIR)/govulncheck-$(GOVULNCHECK_VERSION)/govulncheck
 GOTESTSUM     := $(TOOLS_DIR)/gotestsum-$(GOTESTSUM_VERSION)/gotestsum
 KUSTOMIZE     := $(TOOLS_DIR)/kustomize-$(KUSTOMIZE_VERSION)/kustomize
 KUBECONFORM   := $(TOOLS_DIR)/kubeconform-$(KUBECONFORM_VERSION)/kubeconform
+HELM          := $(TOOLS_DIR)/helm-$(HELM_VERSION)/helm
 
 # The development database from compose.yaml, on a loopback port chosen to
 # dodge a system Postgres. The tests never use it: they have a server of
@@ -382,7 +384,11 @@ $(KUBECONFORM):
 	@echo "==> installing kubeconform $(KUBECONFORM_VERSION)"
 	@GOBIN=$(@D) go install github.com/yannh/kubeconform/cmd/kubeconform@$(KUBECONFORM_VERSION)
 
-tools: $(GOLANGCI_LINT) $(AIR) $(GOVULNCHECK) $(GOTESTSUM) $(KUSTOMIZE) $(KUBECONFORM) ## Install pinned dev tools into ./.tools
+$(HELM):
+	@echo "==> installing helm $(HELM_VERSION)"
+	@GOBIN=$(@D) go install helm.sh/helm/v3/cmd/helm@$(HELM_VERSION)
+
+tools: $(GOLANGCI_LINT) $(AIR) $(GOVULNCHECK) $(GOTESTSUM) $(KUSTOMIZE) $(KUBECONFORM) $(HELM) ## Install pinned dev tools into ./.tools
 
 print-tool-versions: ## Print the pinned tool versions
 	@echo "go $(GOTOOLCHAIN)"
@@ -392,6 +398,7 @@ print-tool-versions: ## Print the pinned tool versions
 	@echo "gotestsum $(GOTESTSUM_VERSION)"
 	@echo "kustomize $(KUSTOMIZE_VERSION)"
 	@echo "kubeconform $(KUBECONFORM_VERSION)"
+	@echo "helm $(HELM_VERSION)"
 	@echo "kubernetes schema $(K8S_VERSION)"
 
 # ── Kubernetes ──────────────────────────────────────
@@ -401,17 +408,50 @@ print-tool-versions: ## Print the pinned tool versions
 # deploy/k8s/schemas, and the check reads only those: it never goes to the
 # network, and an object of a kind with no schema there fails ("could not
 # find schema"). make k8s-schemas-refresh is the one place that downloads.
+# The Helm chart is linted and rendered with its example settings, once for
+# each kind of ingress, and checked against the same schemas. Then renders
+# that must fail are run, each with the words it must fail with: helm lint
+# passes with a required value missing, so helm template is the proof.
 override K8S_DIRS := deploy/k8s/base deploy/k8s/overlays/example
 override K8S_SCHEMAS := deploy/k8s/schemas
-k8s-check: $(KUSTOMIZE) $(KUBECONFORM) ## Build deploy/k8s and check it against the schemas in the repository
+override HELM_CHART := deploy/helm/homedashboard
+override HELM_EXAMPLE := $(HELM_CHART)/examples/values-example.yaml
+override HELM_TEMPLATE = $(HELM) template homedashboard $(HELM_CHART) -n homedashboard --kube-version $(K8S_VERSION)
+override K8S_SCHEMA_FLAGS := -kubernetes-version $(K8S_VERSION) \
+	-schema-location '$(K8S_SCHEMAS)/kubernetes/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json' \
+	-schema-location '$(K8S_SCHEMAS)/crds/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+k8s-check: $(KUSTOMIZE) $(KUBECONFORM) $(HELM) ## Build deploy/k8s and the Helm chart and check them against the schemas in the repository
 	@for d in $(K8S_DIRS); do \
 		echo "==> k8s-check $$d"; \
-		$(KUSTOMIZE) build $$d | $(KUBECONFORM) -strict -summary -exit-on-error \
-			-kubernetes-version $(K8S_VERSION) \
-			-schema-location '$(K8S_SCHEMAS)/kubernetes/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json' \
-			-schema-location '$(K8S_SCHEMAS)/crds/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-			|| exit 1; \
+		$(KUSTOMIZE) build $$d | $(KUBECONFORM) -strict -summary -exit-on-error $(K8S_SCHEMA_FLAGS) || exit 1; \
 	done
+	@echo "==> k8s-check $(HELM_CHART)"
+	@$(HELM) lint --strict $(HELM_CHART) -f $(HELM_EXAMPLE)
+	@set -o pipefail; for kind in Ingress IngressRoute; do \
+		echo "==> k8s-check $(HELM_CHART) with ingress.kind=$$kind"; \
+		$(HELM_TEMPLATE) -f $(HELM_EXAMPLE) --set ingress.kind=$$kind --set backup.enabled=true --set backup.existingClaim=homedashboard-backup \
+			| $(KUBECONFORM) -strict -summary -exit-on-error $(K8S_SCHEMA_FLAGS) || exit 1; \
+	done
+	@set -e; refused() { \
+		want=$$1; shift; \
+		if out=$$($(HELM_TEMPLATE) "$$@" 2>&1); then \
+			echo "helm template should have failed: $$*"; exit 1; \
+		fi; \
+		printf '%s\n' "$$out" | grep -qF -- "$$want" || { printf 'helm template failed without "%s":\n%s\n' "$$want" "$$out"; exit 1; }; \
+		echo "refused as it should be: $$want"; \
+	}; \
+	refused 'is required'; \
+	refused 'image.tag is required' -f $(HELM_EXAMPLE) --set image.tag=; \
+	refused 'image.digest is required' -f $(HELM_EXAMPLE) --set image.digest=; \
+	refused 'publicUrl is required' -f $(HELM_EXAMPLE) --set publicUrl=; \
+	refused 'secrets.integrations is required' -f $(HELM_EXAMPLE) --set secrets.integrations=; \
+	refused 'postgres.storage.className is required' -f $(HELM_EXAMPLE) --set postgres.storage.className=; \
+	refused 'networkPolicy.ingressNamespace is required' -f $(HELM_EXAMPLE) --set networkPolicy.ingressNamespace=; \
+	refused 'backup.existingClaim is required' -f $(HELM_EXAMPLE) --set backup.enabled=true --set backup.existingClaim=; \
+	refused 'secrets.sso is required' -f $(HELM_EXAMPLE) --set sso.enabled=true; \
+	refused '/postgres/storage/size' -f $(HELM_EXAMPLE) --set postgres.storage.size=20G; \
+	refused "invalid propertyName 'LOG_FORMAT'" -f $(HELM_EXAMPLE) --set extraConfig.LOG_FORMAT=text; \
+	refused "invalid propertyName 'INTEGRATION_X'" -f $(HELM_EXAMPLE) --set extraConfig.INTEGRATION_X=y
 
 # Downloads the schemas the manifests need into deploy/k8s/schemas, from the
 # two commits pinned above. Run it after a change of K8S_VERSION, a pin, or a
@@ -420,16 +460,18 @@ k8s-check: $(KUSTOMIZE) $(KUBECONFORM) ## Build deploy/k8s and check it against 
 # outside make reaches a path or a URL here, and it removes nothing: it
 # downloads into .tools and copies each file in by name. A file of a kind that
 # was dropped from the lists stays until someone deletes it.
-override K8S_SCHEMA_KINDS := deployment-apps-v1 networkpolicy-networking-v1 configmap-v1 namespace-v1 service-v1 cronjob-batch-v1 persistentvolumeclaim-v1
+override K8S_SCHEMA_KINDS := deployment-apps-v1 networkpolicy-networking-v1 configmap-v1 namespace-v1 service-v1 cronjob-batch-v1 persistentvolumeclaim-v1 ingress-networking-v1
 override K8S_SCHEMA_CRDS  := postgresql.cnpg.io/cluster_v1 traefik.io/ingressroute_v1alpha1
 # Asks each registry for the manifest of every image the built manifests name
 # (a HEAD request, no pull, no secret) and fails when one does not exist. It
 # needs the network, so it is its own target: CI runs it, make check does not.
-k8s-images-check: $(KUSTOMIZE) ## Check that every image deploy/k8s names exists in its registry (needs the network)
+k8s-images-check: $(KUSTOMIZE) $(HELM) ## Check that every image deploy/k8s and the Helm chart name exists in its registry (needs the network)
 	@for d in $(K8S_DIRS); do \
 		echo "==> k8s-images-check $$d"; \
 		$(KUSTOMIZE) build $$d | sh deploy/k8s/images-check.sh || exit 1; \
 	done
+	@echo "==> k8s-images-check $(HELM_CHART)"
+	@set -o pipefail; $(HELM_TEMPLATE) -f $(HELM_EXAMPLE) | sh deploy/k8s/images-check.sh
 
 k8s-schemas-refresh: ## Download the schemas deploy/k8s needs into deploy/k8s/schemas (needs the network)
 	@set -e; mkdir -p $(TOOLS_DIR)/k8s-schemas-download; \
