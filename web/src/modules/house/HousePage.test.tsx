@@ -73,7 +73,7 @@ beforeEach(() => {
 describe('HousePage', () => {
   it('draws the house the server sent', async () => {
     drawWith();
-    expect(await screen.findByText('1 of 3 on')).toBeVisible();
+    expect(await screen.findByText('1 of 3 lights on')).toBeVisible();
     expect(screen.getByRole('switch', { name: 'Kitchen lights' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Porch lights' })).not.toBeChecked();
     expect(screen.getByText('Jingle Bell Rock')).toBeVisible();
@@ -290,8 +290,8 @@ describe('HousePage', () => {
         return house();
       },
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'Open Lights full screen' }));
-    const sheet = await screen.findByRole('dialog', { name: /Lights/ });
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Rooms full screen' }));
+    const sheet = await screen.findByRole('dialog', { name: /Rooms/ });
     await userEvent.click(within(sheet).getByRole('switch', { name: 'Porch: Porch' }));
     await waitFor(() => {
       expect(sentId).toBe('light.porch');
@@ -432,7 +432,7 @@ describe('what a reader is not shown', () => {
   });
 
   it.each([
-    { name: 'Lights', Tile: LightsTile, empty: 'No lights' },
+    { name: 'Rooms', Tile: LightsTile, empty: 'No lights' },
     { name: 'Scenes', Tile: ScenesTile, empty: 'No scenes' },
     { name: 'Speakers', Tile: SpeakersTile, empty: 'No speakers' },
     { name: 'Cameras', Tile: CamerasTile, empty: 'No cameras' },
@@ -466,7 +466,7 @@ describe('a read that fails', () => {
     await waitFor(() => {
       expect(screen.queryByText('All good')).toBeNull();
     });
-    expect(screen.queryByText('1 of 3 on')).toBeNull();
+    expect(screen.queryByText('1 of 3 lights on')).toBeNull();
   });
 });
 
@@ -479,7 +479,7 @@ describe('the lights sheet', () => {
 
   it('waits and says nothing of the count while the house loads', () => {
     openLights(() => new Promise<House>(() => undefined));
-    expect(screen.getByRole('dialog', { name: /Lights/ })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: /Rooms/ })).toBeVisible();
     expect(screen.queryByText(/of \d+ on/)).toBeNull();
   });
 

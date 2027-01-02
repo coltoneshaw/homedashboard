@@ -1105,7 +1105,7 @@
       "widgets": [
         {
           "id": "house.lights",
-          "name": "Lights",
+          "name": "Rooms",
           "sizes": [
             "2x2",
             "2x1",

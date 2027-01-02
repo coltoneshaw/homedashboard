@@ -31,6 +31,14 @@ export function useHouseActions() {
     }),
     { after },
   );
+  const plug = useChange(
+    'PUT /house/switches/{id}',
+    (given: { id: string; isOn: boolean }) => ({
+      path: { id: given.id },
+      body: { isOn: given.isOn },
+    }),
+    { after },
+  );
   const scene = useChange('POST /house/scenes/{id}/run', (id: string) => ({ path: { id } }), {
     after,
   });
@@ -77,7 +85,7 @@ export function useHouseActions() {
     }),
     { after },
   );
-  const all = [vacuum, clean, light, room, scene, speaker, door, garage, thermostat];
+  const all = [vacuum, clean, light, room, plug, scene, speaker, door, garage, thermostat];
   const resetOthers = (kept: (typeof all)[number]) => {
     for (const each of all) if (each !== kept) each.reset();
   };
@@ -91,6 +99,10 @@ export function useHouseActions() {
     setRoom: (id: string, isOn: boolean) => {
       resetOthers(room);
       room.mutate({ id, isOn });
+    },
+    setSwitch: (id: string, isOn: boolean) => {
+      resetOthers(plug);
+      plug.mutate({ id, isOn });
     },
     runScene: (id: string) => {
       resetOthers(scene);
