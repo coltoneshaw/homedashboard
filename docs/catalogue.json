@@ -2372,6 +2372,20 @@
       "hasAttention": false
     },
     {
+      "id": "contacts",
+      "name": "People",
+      "dock": "/people",
+      "pages": [
+        "/people"
+      ],
+      "widgets": [],
+      "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
+      "admin": [],
+      "hasAttention": false
+    },
+    {
       "id": "projects",
       "name": "Projects",
       "pages": [],
@@ -2385,17 +2399,6 @@
           "label": "Projects"
         }
       ],
-      "hasAttention": false
-    },
-    {
-      "id": "contacts",
-      "name": "People",
-      "pages": [],
-      "widgets": [],
-      "sheets": [],
-      "goalOffers": [],
-      "goalTemplates": [],
-      "admin": [],
       "hasAttention": false
     },
     {
