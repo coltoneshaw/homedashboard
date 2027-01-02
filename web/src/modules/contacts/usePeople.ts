@@ -90,3 +90,52 @@ export function useLogTouch() {
     }),
   );
 }
+
+/**
+A person's gift ideas: the list under them, read as the lists module reads it
+so a tick anywhere shows here.
+*/
+export function useGifts(listId: number | undefined) {
+  return useQuery({
+    queryKey: keysFor('lists').detail(listId ?? 0),
+    queryFn: () => api('GET /lists/{id}', { path: { id: listId ?? 0 } }),
+    enabled: listId !== undefined,
+  });
+}
+
+/**
+Adds a gift idea; the first one makes the list.
+*/
+export function useAddGift() {
+  return useChange('POST /contacts/{id}/gifts', (given: { id: number; name: string }) => ({
+    path: { id: given.id },
+    body: { name: given.name },
+  }));
+}
+
+/**
+Marks a gift idea given.
+*/
+export function useGiveGift(listId: number) {
+  return useChange('PUT /lists/{id}/items/{itemId}/done', (itemId: number) => ({
+    path: { id: listId, itemId },
+  }));
+}
+
+/**
+Puts a given gift idea back.
+*/
+export function useUngiveGift(listId: number) {
+  return useChange('DELETE /lists/{id}/items/{itemId}/done', (itemId: number) => ({
+    path: { id: listId, itemId },
+  }));
+}
+
+/**
+Takes a gift idea off the list.
+*/
+export function useRemoveGift(listId: number) {
+  return useChange('DELETE /lists/{id}/items/{itemId}', (itemId: number) => ({
+    path: { id: listId, itemId },
+  }));
+}

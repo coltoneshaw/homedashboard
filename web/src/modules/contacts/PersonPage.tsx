@@ -1,4 +1,4 @@
-import { IconChevronRight, IconPhone, IconSalad, IconUsers } from '@tabler/icons-react';
+import { IconChevronRight, IconGift, IconPhone, IconSalad, IconUsers } from '@tabler/icons-react';
 import { Box, Divider, Group, SimpleGrid, Stack } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useState } from 'react';
@@ -18,6 +18,7 @@ import {
 } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { PeopleContact, PeopleTouch } from '@/lib/wire';
+import { AddGiftDialog, GiftIdeas } from './GiftIdeas';
 import { DetailsDialog } from './DetailsDialog';
 import { KIND_ICONS } from './kindIcons';
 import { PersonForm } from './PersonForm';
@@ -95,6 +96,8 @@ function PersonView({ person }: { person: PeopleContact }) {
   const isPhone = useMediaQuery('(max-width: 36em)');
   const isBig = useMediaQuery('(min-width: 100em)');
   const isSoon = next !== undefined && next.daysAway <= 1;
+  const canChange = useShouldShowParentButtons();
+  const [isGifting, setIsGifting] = useState(false);
   return (
     <Stack gap="xl" h="100%">
       <Group justify="space-between" align="center" gap="xl">
@@ -119,49 +122,98 @@ function PersonView({ person }: { person: PeopleContact }) {
             )}
           </Stack>
         </Group>
-        {touch === undefined ? null : <TouchButtons id={person.id} isBig={isBig} />}
+        {touch === undefined && !canChange ? null : (
+          <TouchButtons
+            id={person.id}
+            isBig={isBig}
+            hasTouch={touch !== undefined}
+            {...(canChange && {
+              onGift: () => {
+                setIsGifting(true);
+              },
+            })}
+          />
+        )}
       </Group>
       {touch === undefined ? (
-        <About person={person} isBig={isBig} />
-      ) : (
         <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg" flex={1} mih={0}>
+          <About person={person} isBig={isBig} />
+          <GiftIdeas listId={person.giftListId} />
+        </SimpleGrid>
+      ) : (
+        <SimpleGrid cols={{ base: 1, md: 2, xl: 3 }} spacing="lg" flex={1} mih={0}>
           <KeepInTouch touch={touch} isBig={isBig} />
           <About person={person} isBig={isBig} />
+          <GiftIdeas listId={person.giftListId} />
         </SimpleGrid>
       )}
+      {isGifting ? (
+        <AddGiftDialog
+          id={person.id}
+          name={person.name}
+          onClose={() => {
+            setIsGifting(false);
+          }}
+        />
+      ) : null}
     </Stack>
   );
 }
 
-function TouchButtons({ id, isBig }: { id: number; isBig: boolean }) {
+function TouchButtons({
+  id,
+  isBig,
+  hasTouch,
+  onGift,
+}: {
+  id: number;
+  isBig: boolean;
+  hasTouch: boolean;
+  onGift?: () => void;
+}) {
   const log = useLogTouch();
   return (
     <Stack gap="sm" align="flex-end">
       <Group gap="md">
-        <Button
-          size="xl"
-          {...(isBig && { h: 'calc(var(--wall-touch) * 1.5)' })}
-          kind="quiet"
-          leftSection={<Icon of={IconPhone} />}
-          loading={log.isPending}
-          onClick={() => {
-            log.mutate({ id, body: { kind: 'call' } });
-          }}
-        >
-          Called
-        </Button>
-        <Button
-          size="xl"
-          {...(isBig && { h: 'calc(var(--wall-touch) * 1.5)' })}
-          kind="quiet"
-          leftSection={<Icon of={IconUsers} />}
-          loading={log.isPending}
-          onClick={() => {
-            log.mutate({ id, body: { kind: 'visit' } });
-          }}
-        >
-          Saw them
-        </Button>
+        {onGift === undefined ? null : (
+          <Button
+            size="xl"
+            {...(isBig && { h: 'calc(var(--wall-touch) * 1.5)' })}
+            kind="quiet"
+            leftSection={<Icon of={IconGift} />}
+            onClick={onGift}
+          >
+            Add gift idea
+          </Button>
+        )}
+        {hasTouch ? (
+          <>
+            <Button
+              size="xl"
+              {...(isBig && { h: 'calc(var(--wall-touch) * 1.5)' })}
+              kind="quiet"
+              leftSection={<Icon of={IconPhone} />}
+              loading={log.isPending}
+              onClick={() => {
+                log.mutate({ id, body: { kind: 'call' } });
+              }}
+            >
+              Called
+            </Button>
+            <Button
+              size="xl"
+              {...(isBig && { h: 'calc(var(--wall-touch) * 1.5)' })}
+              kind="quiet"
+              leftSection={<Icon of={IconUsers} />}
+              loading={log.isPending}
+              onClick={() => {
+                log.mutate({ id, body: { kind: 'visit' } });
+              }}
+            >
+              Saw them
+            </Button>
+          </>
+        ) : null}
       </Group>
       {log.error === null ? null : (
         <Callout kind="error" title="Not saved">
@@ -182,7 +234,7 @@ function KeepInTouch({ touch, isBig }: { touch: PeopleTouch; isBig: boolean }) {
           <Title order={4} {...fz(isBig, 1.33)}>
             Keep in touch
           </Title>
-          <Text kind="strong" size="xl" {...fz(isBig, 2.5)}>
+          <Text kind="strong" size="xl" {...fz(isBig, 1.6)}>
             {touch.lastCalled === undefined
               ? 'No calls yet.'
               : `Last called ${agoWords(touch.lastCalled, today)}.`}

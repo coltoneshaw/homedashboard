@@ -1,7 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { peopleContact, peopleDate, peopleNextDate, peopleTouch } from '@/test/wireFixtures';
+import {
+  listDetail,
+  listItem,
+  peopleContact,
+  peopleDate,
+  peopleNextDate,
+  peopleTouch,
+} from '@/test/wireFixtures';
 import { refuse } from '@/test/renderUi';
 import { renderModule } from '@/test/renderModule';
 import { contactsModule } from './module';
@@ -76,6 +83,91 @@ describe('PersonPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Saw them' }));
     await waitFor(() => {
       expect(sent).toEqual([{ kind: 'call' }, { kind: 'visit' }]);
+    });
+  });
+
+  it('shows gift ideas, a given one with its day, and adds one for a parent', async () => {
+    const sent: unknown[] = [];
+    renderModule(contactsModule, {
+      at: '/people/1',
+      who: 'parent',
+      api: {
+        'GET /contacts/{id}': () => ({ ...rose, giftListId: 9 }),
+        'GET /lists/{id}': () =>
+          listDetail({
+            id: 9,
+            items: [
+              listItem({ id: 1, name: 'Tea tin' }),
+              listItem({ id: 2, name: 'Scarf', isDone: true, doneOn: '2026-12-25' }),
+            ],
+          }),
+        'POST /contacts/{id}/gifts': ({ body }) => {
+          sent.push(body);
+          return { ...rose, giftListId: 9 };
+        },
+      },
+    });
+    expect(await screen.findByText('Tea tin')).toBeInTheDocument();
+    expect(screen.getByText('Given Dec 25')).toBeInTheDocument();
+    expect(screen.getByText('1 idea')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add gift idea' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Gift idea' }), 'Gloves');
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Add gift idea' }),
+    );
+    await waitFor(() => {
+      expect(sent).toEqual([{ name: 'Gloves' }]);
+    });
+  });
+
+  it('draws gift ideas read-only for a reader who may not change them', async () => {
+    renderModule(contactsModule, {
+      at: '/people/1',
+      who: 'kid',
+      api: {
+        'GET /contacts/{id}': () => ({ ...rose, giftListId: 9 }),
+        'GET /lists/{id}': () =>
+          listDetail({
+            id: 9,
+            items: [listItem({ id: 1, name: 'Tea tin', canTick: false, canRemove: false })],
+          }),
+      },
+    });
+    expect(await screen.findByText('Tea tin')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove Tea tin' })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Tea tin/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  it('shows a refusal when a gift cannot be ticked, and no hint on an empty list', async () => {
+    renderModule(contactsModule, {
+      at: '/people/1',
+      who: 'parent',
+      api: {
+        'GET /contacts/{id}': () => ({ ...rose, giftListId: 9 }),
+        'GET /lists/{id}': () =>
+          listDetail({ id: 9, items: [listItem({ id: 1, name: 'Tea tin' })] }),
+        'PUT /lists/{id}/items/{itemId}/done': () => refuse(403, 'Not yours to tick'),
+      },
+    });
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Tea tin/ }));
+    expect(await screen.findByText('Not yours to tick')).toBeInTheDocument();
+  });
+
+  it('says nothing of ideas given when the list is empty', async () => {
+    renderModule(contactsModule, {
+      at: '/people/1',
+      who: 'parent',
+      api: {
+        'GET /contacts/{id}': () => ({ ...rose, giftListId: 9 }),
+        'GET /lists/{id}': () => listDetail({ id: 9, items: [] }),
+      },
+    });
+    await screen.findByText('Gift ideas');
+    await waitFor(() => {
+      expect(screen.queryByText('All given')).not.toBeInTheDocument();
     });
   });
 

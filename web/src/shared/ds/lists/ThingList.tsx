@@ -44,6 +44,10 @@ export interface ThingItem {
   */
   canRemove?: boolean;
   /**
+  The reader may not tick it: the server says so. Left out, it can be ticked.
+  */
+  canTick?: boolean;
+  /**
   What it costs, as the server wrote it ("$24.00"), at the far end of the row.
   */
   price?: string;
@@ -66,7 +70,7 @@ export interface ThingListWords {
   */
   left: (count: number) => string;
   /**
-  The hint when none are: "All got".
+  The hint when none are: "All got". Empty says nothing.
   */
   none: string;
   /**
@@ -120,6 +124,10 @@ interface ThingListProperties {
   Only the rows, every one, with no tile around them: for a pop-out, whose head carries the name.
   */
   isBare?: boolean;
+  /**
+  No count dot on the tile, for a list that is not a chore (gift ideas).
+  */
+  isCountless?: boolean;
 }
 
 const pillOf = (item: ThingItem): ReactNode =>
@@ -189,6 +197,7 @@ export function ThingList({
   isGrowing = false,
   isWhole = false,
   isBare = false,
+  isCountless = false,
 }: ThingListProperties) {
   const left = items.filter((item) => !item.isDone).length;
   const isNarrow = useMediaQuery('(max-width: 48em)', false, { getInitialValueInEffect: false });
@@ -216,6 +225,7 @@ export function ThingList({
         isDone={item.isDone}
         size="lg"
         isOneLine={isOneLine}
+        isLocked={item.canTick === false}
         isTwoLines={!isOneLine && !isBare && !isWhole}
         onChange={(isDone) => {
           onToggle(item.id, isDone);
@@ -329,11 +339,12 @@ export function ThingList({
       list()
     );
   if (isBare) return body();
+  const hint = left === 0 ? words.none : words.left(left);
   return (
     <Tile
       label={words.label}
-      hint={left === 0 ? words.none : words.left(left)}
-      count={left}
+      {...(hint ? { hint } : {})}
+      {...(isCountless ? {} : { count: left })}
       countLabel={words.countLabel}
       isGrowing={isGrowing}
       {...(onAdd || onClear || onSendToPhone ? { actions } : {})}
