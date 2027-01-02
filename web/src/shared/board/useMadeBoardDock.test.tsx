@@ -50,11 +50,12 @@ describe('the dock and the boards a parent made', () => {
     const dock = await screen.findByRole('navigation', { name: 'Screens' });
     await within(dock).findByRole('link', { name: /Board 0/ }, { timeout: 5000 });
     expect(within(dock).queryByRole('button', { name: /New board/ })).not.toBeInTheDocument();
+    await userEvent.click(within(dock).getByRole('button', { name: /More/ }));
     if (!isOffered) {
-      expect(within(dock).queryByRole('button', { name: /More/ })).not.toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: 'People' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: /New board/ })).not.toBeInTheDocument();
       return;
     }
-    await userEvent.click(within(dock).getByRole('button', { name: /More/ }));
     expect(await screen.findByRole('button', { name: /New board/ })).toBeVisible();
   });
 

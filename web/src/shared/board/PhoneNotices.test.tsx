@@ -150,6 +150,7 @@ beforeEach(() => {
 afterEach(() => {
   Reflect.deleteProperty(navigator, 'serviceWorker');
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('phone notices', () => {
