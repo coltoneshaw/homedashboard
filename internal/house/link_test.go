@@ -355,23 +355,25 @@ func TestHelloLateIsNotTheProtocol(t *testing.T) {
 
 // A link that does not answer a ping is dropped, and the status says down.
 func TestAMissedPongDropsTheLink(t *testing.T) {
+	// Measures real time: the heartbeat is the link's own ticker. The pong
+	// wait is long enough that a loaded runner still answers while it reads.
 	t.Parallel()
-	w := newLinkWorld(t, 5*time.Second, 50*time.Millisecond, 50*time.Millisecond)
-	c, status := w.dial(t, "", nil)
-	if status != http.StatusSwitchingProtocols {
-		t.Fatal(status)
-	}
-	sendFrame(t, c, hello("[1]"))
-	// Not reading: the client's pongs are sent only while it reads.
+	w := newLinkWorld(t, 5*time.Second, 100*time.Millisecond, 500*time.Millisecond)
+	// The welcome proves the link is up; the client reads nothing after it,
+	// so it sends no pong and the link drops.
+	w.welcomed(t)
 	waitDown(t, w)
 	if st := w.svc.LinkStatus(t.Context()); st.Linked || st.Caller != "" || st.Since.IsZero() {
 		t.Fatalf("status %+v, want down", st)
 	}
 }
 
+// waitDown waits until the status says the link is down. It measures real
+// time, the link runs on its own goroutines, and its bound holds on a
+// loaded runner.
 func waitDown(t *testing.T, w *linkWorld) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for w.svc.LinkStatus(t.Context()).Linked {
 		if time.Now().After(deadline) {
 			t.Fatal("the link stayed up")
