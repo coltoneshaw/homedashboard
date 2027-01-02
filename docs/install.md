@@ -14,9 +14,10 @@ What has been walked for real, on throwaway machines, and what has not:
 | Install: files or values, seal key, start, health | yes | yes |
 | First setup | yes | yes |
 | A dump run by hand, read back | yes | yes |
-| The nightly schedule firing by itself | no | no |
-| Dumps on network storage, a copy off the machine | no | no |
-| A restore proven with `seal check` | no | no |
+| The nightly schedule firing by itself | no (its lines, run by hand) | yes (the kustomize CronJob) |
+| A copy off the machine | yes | yes |
+| Dumps on network storage | no | no |
+| A restore proven with `seal check` | yes | yes |
 | A change of settings, applied | no | yes |
 | An upgrade to a new release, and the way back | no | no |
 | Uninstall, then install again with the data kept | | yes |
@@ -119,7 +120,7 @@ docker compose logs --no-log-prefix app | grep 'Setup code'
 
 ### 4. Backups
 
-*Not walked yet; a dump and restore by hand was.* `docs/backups.md`, "Compose": a nightly dump, a copy off the machine, and a restore into a second database that `homedashboard seal check` proves opens with the saved seal key. `seal check` is in v0.25.0, the release after v0.24.0, and later.
+`docs/backups.md`, "Compose": a nightly dump, a copy off the machine, and a restore into a second database that `homedashboard seal check` proves opens with the saved seal key. `seal check` is in the release after v0.24.0.
 
 ### 5. Upgrade, and the way back
 
@@ -281,7 +282,7 @@ kubectl -n homedashboard apply -f - <<'EOF'
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: homedashboard-backups
+  name: homedashboard-backup
 spec:
   accessModes: [ReadWriteOnce]
   storageClassName: example-backup-class
@@ -296,7 +297,7 @@ Add to `my-values.yaml`, then run the `helm upgrade` of step 7:
 ```yaml
 backup:
   enabled: true
-  existingClaim: homedashboard-backups
+  existingClaim: homedashboard-backup
 ```
 
 It runs at 03:00 by the cluster's clock, usually UTC (`backup.schedule`), and keeps 14 days (`backup.keepDays`). Run one now and check it:
@@ -315,7 +316,9 @@ job.batch/backup-now condition met
 
 If it fails: `kubectl -n homedashboard describe job backup-now`.
 
-*Not walked yet:* the schedule firing by itself, dumps on network storage, and the copy off the cluster and the restore proven with `seal check`: `docs/backups.md`, "Kubernetes", steps 3 to 6, with your claim's name. `seal check` is in v0.25.0, the release after v0.24.0, and later.
+The copy off the cluster and a restore that `homedashboard seal check` proves opens with the saved seal key: `docs/backups.md`, "Kubernetes", steps 3 to 6. `seal check` is in the release after v0.24.0.
+
+*Not walked yet:* the chart's schedule firing by itself (the kustomize CronJob's was), and dumps on network storage.
 
 ### 7. Upgrade, and the way back
 
