@@ -4,7 +4,14 @@ import type { ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import type { MadeBoard } from '@/lib/wire';
 import { ThemedMantine } from '@/shared/ds';
-import { BoardMenu, BoardPage, useMadeBoards, useShouldShowParentButtons } from '@/shared/board';
+import {
+  BoardMenu,
+  BoardPage,
+  ProjectComing,
+  useMadeBoards,
+  useProjects,
+  useShouldShowParentButtons,
+} from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { NotFound } from './NotFound';
 
@@ -49,6 +56,7 @@ function Shown({ list }: { list: readonly MadeBoard[] }) {
   useEffect(() => {
     if (startsArranging) void navigate(`/boards/${key}`, { replace: true, state: null });
   }, [startsArranging, key, navigate]);
+  const project = useProjects().data?.find((each) => each.boardKey === key);
   const board = list.find((each) => each.key === key);
   const [hadBoard, setHadBoard] = useState(board !== undefined);
   if (board && !hadBoard) setHadBoard(true);
@@ -61,6 +69,8 @@ function Shown({ list }: { list: readonly MadeBoard[] }) {
       active={`/boards/${board.key}`}
       startsArranging={startsArranging}
       tools={isParent ? <BoardMenu boardKey={board.key} name={board.name} /> : null}
-    />
+    >
+      {project && <ProjectComing project={project} />}
+    </BoardPage>
   );
 }

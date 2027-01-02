@@ -24,6 +24,7 @@ export { defineModule } from './module';
 export type { AddAction } from './addAction';
 export type { AdminSection, Module } from './module';
 export { BoardMenu } from './BoardMenu';
+export { ProjectComing } from './ProjectGuests';
 export {
   useBoardTemplates,
   useProjects,

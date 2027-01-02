@@ -6,6 +6,7 @@ import { Button, ConfirmDialog, Dialog, Form } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { ProjectDayDialog } from './ProjectDayDialog';
 import { GoalsDialog } from './ProjectGoals';
+import { GuestsDialog } from './ProjectGuests';
 import { MoneyDialog } from './ProjectMoney';
 import { AddListDialog, ListsDialog } from './ProjectLists';
 import {
@@ -142,7 +143,7 @@ const awayFields: readonly FormField<PuttingAway>[] = [
 
 /**
 A project's board: Add a list, Lists (when it has more than its tasks list),
-Link a goal, Link a budget, Rename, Change day, Save as a template and Put away. Put away can save
+Link a goal, Link a budget, Guests, Rename, Change day, Save as a template and Put away. Put away can save
 it as a template on the way; Admin, Projects brings it back.
 */
 function ProjectMenu({ project, onRename }: { project: Project; onRename: () => void }) {
@@ -156,6 +157,7 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
   const [isLists, setIsLists] = useState(false);
   const [isGoals, setIsGoals] = useState(false);
   const [isMoney, setIsMoney] = useState(false);
+  const [isGuests, setIsGuests] = useState(false);
   const hasMoreLists =
     project.lists.some((list) => !list.isTasks) || (project.putAwayLists ?? []).length > 0;
   const [saving, setSaving] = useState<Saving>({ name: project.name });
@@ -200,6 +202,13 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
             }}
           >
             Link a budget
+          </Menu.Item>
+          <Menu.Item
+            onClick={() => {
+              setIsGuests(true);
+            }}
+          >
+            Guests
           </Menu.Item>
           <Menu.Divider />
           <Menu.Item onClick={onRename}>Rename</Menu.Item>
@@ -258,6 +267,13 @@ function ProjectMenu({ project, onRename }: { project: Project; onRename: () => 
         opened={isMoney}
         onClose={() => {
           setIsMoney(false);
+        }}
+      />
+      <GuestsDialog
+        project={project}
+        opened={isGuests}
+        onClose={() => {
+          setIsGuests(false);
         }}
       />
       <ProjectDayDialog
