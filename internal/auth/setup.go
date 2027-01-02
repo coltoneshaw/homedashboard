@@ -237,16 +237,12 @@ func (s *Service) SetupTick(ctx context.Context, out io.Writer) error {
 	if !issued {
 		return nil
 	}
-	loc := time.UTC
-	if settings, err := s.db.SettingsGet(ctx); err == nil {
-		loc = settings.Location()
-	}
 	where := "Open the dashboard in a browser"
 	if u := s.PublicURL(); u != "" {
 		where = "Open " + u
 	}
-	if _, err := fmt.Fprintf(out, "Setup code: %s. Works once, until %s. %s and choose \"First time?\".\n",
-		FormatSetupCode(raw), dates.ClockTime(until.In(loc)), where); err != nil {
+	if _, err := fmt.Fprintf(out, "Setup code: %s. Works once, for the next hour. %s and choose \"First time?\".\n",
+		FormatSetupCode(raw), where); err != nil {
 		return fmt.Errorf("auth: print setup code: %w", err)
 	}
 	return nil
