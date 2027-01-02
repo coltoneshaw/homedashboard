@@ -2,6 +2,8 @@ import { Box, Group, SimpleGrid, Stack, Switch } from '@mantine/core';
 import {
   IconBulb,
   IconCarGarage,
+  IconDroplet,
+  IconFlame,
   IconLock,
   IconLockOpen,
   IconMinus,
@@ -40,6 +42,7 @@ import { useHouse } from './useHouse';
 import { useHouseActions } from './useHouseActions';
 import type { HouseActions } from './useHouseActions';
 import { roomsOf } from './rooms';
+import { alarmsOf, contactOf, readingOf, sensorWords, sheetSensors } from './things';
 import { VacuumCard } from './VacuumCard';
 import type { VacuumSettings } from './vacuumSettings';
 import classes from './HouseTiles.module.css';
@@ -163,7 +166,42 @@ function lightsHint(house: House) {
   const on = house.lights.filter((light) => light.isOn).length;
   return house.lights.length === 0
     ? undefined
-    : `${String(on)} of ${String(house.lights.length)} on`;
+    : `${String(on)} of ${String(house.lights.length)} lights on`;
+}
+
+/**
+The rooms first, then the switches, each a card.
+*/
+function roomsAndSwitches(house: House) {
+  return [
+    ...roomsOf(house.lights).map((room) => ({ key: room.id, room, thing: undefined })),
+    ...house.switches.map((thing) => ({ key: thing.id, room: undefined, thing })),
+  ];
+}
+
+function SwitchCard({
+  thing,
+  actions,
+}: {
+  thing: House['switches'][number];
+  actions: HouseActions;
+}) {
+  const { setSwitch } = actions;
+  return (
+    <RoomSwitch
+      name={thing.name}
+      kind="plug"
+      {...(thing.room !== undefined && { where: thing.room })}
+      on={thing.isOn ? 1 : 0}
+      total={1}
+      needsPin={thing.needsPin}
+      isUnreachable={thing.isUnreachable === true}
+      isBusy={actions.isBusy}
+      onChange={(isOn) => {
+        setSwitch(thing.id, isOn);
+      }}
+    />
+  );
 }
 
 /**
@@ -184,25 +222,30 @@ function LightsBody({
       <FitList
         label="Rooms"
         noun="rooms"
-        items={roomsOf(house.lights)}
-        keyOf={(room) => room.id}
+        items={roomsAndSwitches(house)}
+        keyOf={(card) => card.key}
         isCards
         isSpread
-        cardWidth="pair"
+        cardWidth="half"
         {...(onMore && { onMore })}
       >
-        {(room) => (
-          <RoomSwitch
-            name={room.name}
-            on={room.lights.filter((light) => light.isOn).length}
-            total={room.lights.length}
-            needsPin={room.lights.some((light) => light.needsPin)}
-            isBusy={actions.isBusy}
-            onChange={(isOn) => {
-              actions.setRoom(room.id, isOn);
-            }}
-          />
-        )}
+        {(card) =>
+          card.room ? (
+            <RoomSwitch
+              name={card.room.name}
+              on={card.room.lights.filter((light) => light.isOn).length}
+              total={card.room.lights.length}
+              needsPin={card.room.lights.some((light) => light.needsPin)}
+              isBusy={actions.isBusy}
+              reading={readingOf(house.sensors, card.room.id)}
+              onChange={(isOn) => {
+                if (card.room) actions.setRoom(card.room.id, isOn);
+              }}
+            />
+          ) : card.thing ? (
+            <SwitchCard thing={card.thing} actions={actions} />
+          ) : null
+        }
       </FitList>
     </>
   );
@@ -219,9 +262,9 @@ export function LightsTile() {
   };
   return (
     <HouseTile
-      label="Lights"
+      label="Rooms"
       hint={lightsHint}
-      isEmpty={(house) => house.lights.length === 0}
+      isEmpty={(house) => house.lights.length === 0 && house.switches.length === 0}
       emptyTitle="No lights"
       onOpen={onMore}
     >
@@ -232,7 +275,7 @@ export function LightsTile() {
 
 export function LightsPreview() {
   return (
-    <PreviewTile label="Lights" hint={lightsHint}>
+    <PreviewTile label="Rooms" hint={lightsHint}>
       {(house, actions) => <LightsBody house={house} actions={actions} />}
     </PreviewTile>
   );
@@ -520,13 +563,14 @@ function isNothingAround(house: House): boolean {
     !thermostat &&
     lightsLeftOn === 0 &&
     !house.laundry &&
-    !house.bins
+    !house.bins &&
+    alarmsOf(house).length === 0
   );
 }
 
 function aroundHint(house: House): string | undefined {
   if (isNothingAround(house)) return undefined;
-  const count = needLook(house);
+  const count = needLook(house) + alarmsOf(house).length;
   return count === 0 ? 'All good' : `${String(count)} need a look`;
 }
 
@@ -536,6 +580,15 @@ What the dryer says: empty, or running with the minutes the server knows.
 function dryerStatus({ isDryerRunning, minutesLeft }: NonNullable<House['laundry']>): string {
   if (!isDryerRunning) return 'Empty';
   return minutesLeft === undefined ? 'Running' : `Running. ${String(minutesLeft)} minutes left`;
+}
+
+/**
+A lock's words, with its contact's when there is one: "Unlocked · Open".
+*/
+function doorStatus(isLocked: boolean, isOpen: boolean | undefined): string {
+  const lock = isLocked ? 'Locked' : 'Unlocked';
+  if (isOpen === undefined) return lock;
+  return `${lock} · ${isOpen ? 'Open' : 'Closed'}`;
 }
 
 /**
@@ -554,6 +607,19 @@ function aroundRows(house: House, actions: HouseActions): AroundRow[] {
   const { doors, garage, thermostat, lightsLeftOn } = house.signals;
   const { laundry, bins } = house;
   return [
+    ...alarmsOf(house).map((alarm) => ({
+      key: `alarm ${alarm.id}`,
+      row: (
+        <SignalRow
+          icon={<Icon of={alarm.what === 'leak' ? IconDroplet : IconFlame} size="xl" />}
+          title={alarm.name}
+          status={[alarm.room, alarm.what === 'leak' ? 'Wet' : 'Smoke']
+            .filter((word) => word !== undefined)
+            .join(' · ')}
+          isUrgent
+        />
+      ),
+    })),
     ...doors.map((door) => ({
       key: `door ${door.id}`,
       row: (
@@ -561,7 +627,7 @@ function aroundRows(house: House, actions: HouseActions): AroundRow[] {
           icon={<Icon of={door.isLocked ? IconLock : IconLockOpen} size="xl" />}
           title={door.name}
           mark={door.needsPin ? <NeedsPin /> : undefined}
-          status={door.isLocked ? 'Locked' : 'Unlocked'}
+          status={doorStatus(door.isLocked, contactOf(house, door.name))}
           isUrgent={!door.isLocked}
           action={
             <Button
@@ -768,10 +834,10 @@ export function LightsSheet({ subject, onClose }: SheetProperties) {
     <Sheet
       isOpen={subject !== undefined}
       onClose={onClose}
-      title="Lights"
+      title="Rooms"
       {...(house.isSuccess &&
         lights.length > 0 && {
-          aside: `${String(lights.filter((light) => light.isOn).length)} of ${String(lights.length)} on`,
+          aside: `${String(lights.filter((light) => light.isOn).length)} of ${String(lights.length)} lights on`,
         })}
     >
       <QueryState query={house} errorTitle="Could not load the lights">
@@ -803,6 +869,33 @@ export function LightsSheet({ subject, onClose }: SheetProperties) {
                     </Stack>
                   </Panel>
                 ))}
+                {data.switches.length > 0 ? (
+                  <Panel p="lg">
+                    <Stack gap="lg">
+                      <Title order={3}>Switches</Title>
+                      {data.switches.map((thing) => (
+                        <SwitchCard key={thing.id} thing={thing} actions={actions} />
+                      ))}
+                    </Stack>
+                  </Panel>
+                ) : null}
+                {sheetSensors(data).length > 0 ? (
+                  <Panel p="lg">
+                    <Stack gap="sm">
+                      <Title order={3}>Readings</Title>
+                      {sheetSensors(data).map((sensor) => (
+                        <Stack key={sensor.id} gap={0}>
+                          <Text kind="strong">{sensor.name}</Text>
+                          <Text size="sm" tone="quiet">
+                            {[sensor.room, sensorWords(sensor)]
+                              .filter((word) => word !== undefined)
+                              .join(' · ')}
+                          </Text>
+                        </Stack>
+                      ))}
+                    </Stack>
+                  </Panel>
+                ) : null}
               </SimpleGrid>
               <MoreForParentsLine isMore={data.isMoreForParents} />
             </Stack>

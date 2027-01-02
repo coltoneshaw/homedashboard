@@ -124,6 +124,8 @@ import type {
   HouseGarage,
   HouseLaundry,
   HouseLight,
+  HouseSensor,
+  HouseSwitch,
   HouseScene,
   HouseSignals,
   HouseSpeaker,
@@ -2669,6 +2671,37 @@ export function houseDoor(overrides: Partial<HouseDoor> = {}): HouseDoor {
     name: 'Front door',
     isLocked: true,
     needsPin: true,
+    ...overrides,
+  };
+}
+
+/**
+A plug in the kitchen, on, that asks for a parent's PIN.
+*/
+export function houseSwitch(overrides: Partial<HouseSwitch> = {}): HouseSwitch {
+  return {
+    id: 'switch.coffee_plug',
+    name: 'Coffee plug',
+    room: 'Kitchen',
+    roomId: 'kitchen',
+    isOn: true,
+    needsPin: true,
+    ...overrides,
+  };
+}
+
+/**
+A temperature reading in the kitchen.
+*/
+export function houseSensor(overrides: Partial<HouseSensor> = {}): HouseSensor {
+  return {
+    id: 'sensor.kitchen_temperature',
+    name: 'Kitchen temperature',
+    room: 'Kitchen',
+    roomId: 'kitchen',
+    what: 'temperature',
+    value: '70.2',
+    unit: '°F',
     ...overrides,
   };
 }

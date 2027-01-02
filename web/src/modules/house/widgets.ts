@@ -38,7 +38,7 @@ const emptyState = {
 
 export const lightsWidget = defineWidget({
   id: 'house.lights',
-  name: 'Lights',
+  name: 'Rooms',
   sizes: ['2x2', '2x1', '1x2'],
   parse: noSettings,
   Component: LightsTile,

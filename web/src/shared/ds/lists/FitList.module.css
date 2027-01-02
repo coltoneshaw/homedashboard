@@ -42,6 +42,14 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 9em), 1fr));
 }
 
+/* Cards in halves: two across while each has 12em, else one. */
+.cards[data-half] {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(12em, calc((100% - var(--mantine-spacing-sm)) / 2))), 1fr)
+  );
+}
+
 /* Cards in pairs: two across while each has 20em, else one. */
 .cards[data-pair] {
   grid-template-columns: repeat(

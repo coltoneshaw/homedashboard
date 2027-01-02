@@ -90,9 +90,9 @@ interface FitListProperties<Item> {
   width following, with "+N more" as the last cell (the card draws its picture
   in a FitPoster). Pair puts
   two across while each card has 10em and one when not, never more: for cards
-  of a short name and a state, such as rooms.
+  of a short name and a state, such as rooms. Half is the same at 12em.
   */
-  cardWidth?: 'wide' | 'narrow' | 'poster' | 'pair';
+  cardWidth?: 'wide' | 'narrow' | 'poster' | 'pair' | 'half';
   /**
   Rows with no gap between them: one line of words each.
   */
@@ -210,6 +210,7 @@ function RowsOrCards<Item>({
           tight: isTight,
           narrow: isCards && cardWidth === 'narrow',
           pair: isCards && cardWidth === 'pair',
+          half: isCards && cardWidth === 'half',
           spread: isSpread,
         }}
       >

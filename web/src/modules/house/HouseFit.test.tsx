@@ -38,7 +38,7 @@ const crowded = () =>
 
 describe('a House tile with more than fits', () => {
   it.each([
-    { list: 'Rooms', more: 'Show all 3 rooms', sheet: 'Lights', last: 'Hall lamp' },
+    { list: 'Rooms', more: 'Show all 3 rooms', sheet: 'Rooms', last: 'Hall lamp' },
     { list: 'Speakers', more: 'Show all 3 speakers', sheet: 'Speakers', last: 'Sleepy time' },
     { list: 'Scenes', more: 'Show all 3 scenes', sheet: 'Scenes', last: 'Good morning' },
     { list: 'Cameras', more: 'Show all 3 cameras', sheet: 'Cameras', last: 'Back yard' },
