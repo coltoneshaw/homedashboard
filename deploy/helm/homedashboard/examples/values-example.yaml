@@ -1,0 +1,30 @@
+# An example settings file. Copy it and replace every value with your own.
+image:
+  # The release notes give the tag and digest together.
+  tag: v0.24.0
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+publicUrl: https://dashboard.example.com
+# The ingress controller pods' network (kubectl get pods -n <its namespace> -o wide).
+trustedProxies: [10.42.0.0/16]
+secrets:
+  integrations: homedashboard-integrations
+ingress:
+  className: traefik
+  tlsSecret: homedashboard-tls
+postgres:
+  storage:
+    className: example-storage-class
+    size: 20Gi
+networkPolicy:
+  ingressNamespace: traefik
+  allow:
+    inCluster:
+      - namespace: recipes
+        podLabels: {app: mealie}
+        port: 9000
+    addresses:
+      - cidr: 192.0.2.10/32
+        port: 8123
+backup:
+  enabled: true
+  existingClaim: homedashboard-backups

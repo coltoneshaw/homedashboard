@@ -1,0 +1,114 @@
+# Settings for the homedashboard chart. README.md lists what each one is for.
+# The chart never makes a secret: you create each one with kubectl and name it
+# here. A value left empty that the install needs fails the render with a
+# message that names it.
+
+# The name every object takes, in this one place: the app is <name>, the
+# database <name>-db. The namespace is the one you install into (helm -n).
+# Keep the pod label app: <name> that other namespaces' rules may name.
+name: homedashboard
+
+image:
+  repository: ghcr.io/coltoneshaw/homedashboard
+  # Required, together: a published release's tag and its digest, as the
+  # release notes give them (vX.Y.Z and sha256:...). The digest is what runs.
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+
+# Required: the address people type, https and the name only.
+publicUrl: ""
+
+# Addresses or ranges the ingress controller connects to the app from, as
+# the app sees them (the controller pods' network). Without them every
+# screen looks like one address and the wrong-code limits are shared.
+# Never 0.0.0.0/0 (the app refuses it).
+trustedProxies: []
+
+secrets:
+  # Required: the Secret you created with INTEGRATIONS_SEAL_KEY (and any
+  # INTEGRATION_<KEY>_<NAME>). Save the seal key somewhere safe: it cannot be
+  # made again, and a new one breaks every saved connection.
+  integrations: ""
+  # Required when sso.enabled: the Secret with AUTH_SSO_PROXY_SECRET.
+  sso: ""
+
+sso:
+  enabled: false
+
+# More settings for the app, added to its ConfigMap as they are. README.md at
+# the repository's top lists them. Never a secret here.
+extraConfig: {}
+
+replicas: 1
+
+resources:
+  app:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {memory: 512Mi}
+  migrate:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+ingress:
+  enabled: true
+  # Ingress (any controller) or IngressRoute (Traefik's own kind).
+  kind: Ingress
+  # The ingress class (kubectl get ingressclass). Empty: the cluster default.
+  className: ""
+  annotations: {}
+  # A TLS Secret you created in this namespace. Empty: the controller's
+  # default certificate.
+  tlsSecret: ""
+  ingressRoute:
+    # Traefik's https entry point. Pick one that is not open to the internet.
+    entryPoints: [websecure]
+    # A Traefik certificate resolver, in place of tlsSecret. Optional.
+    certResolver: ""
+
+postgres:
+  # CloudNativePG 1.30.3 or later must be installed first: the chart does not
+  # install it. Postgres 19 needs that version.
+  image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:d4d779d419b39affea1877ef054e387c2738eef11e22d87ef8f0658b9fa48cf0
+  instances: 1
+  storage:
+    # Required: a class made for a database (kubectl get storageclass), not
+    # network file storage. No default on purpose.
+    className: ""
+    size: 10Gi
+
+networkPolicy:
+  enabled: true
+  # Required when enabled: the ingress controller's namespace.
+  ingressNamespace: ""
+  # Optional: the controller pods' labels, to let in only them.
+  ingressPodLabels: {}
+  # The CloudNativePG operator's namespace.
+  operatorNamespace: cnpg-system
+  # Off: YNAB, Google sign-in and phone push stop working. Port 443 to the
+  # internet only; private, tailnet and link-local ranges stay excepted.
+  internetHttps: true
+  # What else the app may reach. Nothing until listed.
+  allow:
+    # A service in the cluster: its namespace, its pod labels and its POD
+    # port, never the Service port (a rule on the Service port silently fails
+    # when the two differ). The service's namespace must let the app in too.
+    # - namespace: recipes
+    #   podLabels: {app: mealie}
+    #   port: 9000
+    inCluster: []
+    # An address at home and its port.
+    # - cidr: 192.0.2.10/32
+    #   port: 8123
+    addresses: []
+
+# A nightly pg_dump to storage that is not the database's own. Off until you
+# name where the dumps go.
+backup:
+  enabled: false
+  schedule: "0 3 * * *"
+  # Required when enabled: a PersistentVolumeClaim you created in this
+  # namespace, on other storage than the database (NFS, another disk).
+  existingClaim: ""
+  # Dumps older than this many days are deleted after a good dump.
+  keepDays: 14

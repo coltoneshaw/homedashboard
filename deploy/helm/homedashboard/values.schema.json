@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "image", "publicUrl", "secrets", "postgres", "networkPolicy", "ingress", "backup"],
+  "properties": {
+    "global": {"type": "object"},
+    "name": {
+      "type": "string",
+      "description": "The name every object takes: a lowercase DNS label.",
+      "pattern": "^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$"
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "tag", "digest"],
+      "properties": {
+        "repository": {"type": "string", "minLength": 1},
+        "tag": {"type": "string", "description": "A release tag, as v1.2.3.", "pattern": "^(v[0-9]+\\.[0-9]+\\.[0-9]+.*)?$"},
+        "digest": {"type": "string", "description": "The release's digest, as sha256: and 64 hex characters.", "pattern": "^(sha256:[a-f0-9]{64})?$"},
+        "pullPolicy": {"type": "string", "enum": ["IfNotPresent", "Always", "Never"]}
+      }
+    },
+    "publicUrl": {
+      "type": "string",
+      "description": "The https address people type, with no path or port: https://dashboard.example.com",
+      "pattern": "^(https://[a-z0-9]([-a-z0-9.]*[a-z0-9])?/?)?$"
+    },
+    "trustedProxies": {
+      "type": "array",
+      "description": "Addresses or CIDRs the ingress controller connects from. Never 0.0.0.0/0.",
+      "items": {"type": "string", "pattern": "^[0-9a-fA-F.:]+(/[0-9]{1,3})?$", "not": {"enum": ["0.0.0.0/0", "::/0"]}}
+    },
+    "secrets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "integrations": {"type": "string", "description": "The name of the Secret you created with INTEGRATIONS_SEAL_KEY."},
+        "sso": {"type": "string", "description": "The name of the Secret with AUTH_SSO_PROXY_SECRET, when sso.enabled."}
+      }
+    },
+    "sso": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"enabled": {"type": "boolean"}}
+    },
+    "extraConfig": {
+      "type": "object",
+      "description": "More app settings for the ConfigMap. Never a secret.",
+      "propertyNames": {"pattern": "^[A-Z][A-Z0-9_]*$", "not": {"enum": ["DATABASE_URL", "INTEGRATIONS_SEAL_KEY", "AUTH_SSO_PROXY_SECRET", "PUBLIC_URL", "AUTH_TRUSTED_PROXIES", "AUTH_SSO_ENABLED"]}},
+      "additionalProperties": {"type": ["string", "number", "boolean"]}
+    },
+    "replicas": {"type": "integer", "minimum": 1},
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "app": {"$ref": "#/definitions/resources"},
+        "migrate": {"$ref": "#/definitions/resources"}
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "kind": {"type": "string", "enum": ["Ingress", "IngressRoute"]},
+        "className": {"type": "string"},
+        "annotations": {"type": "object", "additionalProperties": {"type": "string"}},
+        "tlsSecret": {"type": "string", "description": "A TLS Secret you created. Empty: the controller's default certificate."},
+        "ingressRoute": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entryPoints": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+            "certResolver": {"type": "string"}
+          }
+        }
+      }
+    },
+    "postgres": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image", "storage"],
+      "properties": {
+        "image": {"type": "string", "description": "The Postgres image by digest.", "pattern": "^[^@\\s]+@sha256:[a-f0-9]{64}$"},
+        "instances": {"type": "integer", "minimum": 1},
+        "storage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["className", "size"],
+          "properties": {
+            "className": {"type": "string", "description": "A storage class made for a database (kubectl get storageclass)."},
+            "size": {"type": "string", "description": "A size such as 10Gi.", "pattern": "^[0-9]+(Mi|Gi|Ti)$"}
+          }
+        }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "ingressNamespace": {"type": "string"},
+        "ingressPodLabels": {"$ref": "#/definitions/labels"},
+        "operatorNamespace": {"type": "string", "minLength": 1},
+        "internetHttps": {"type": "boolean", "description": "Port 443 to the internet, private ranges excepted. Off: YNAB, Google sign-in and phone push stop working."},
+        "allow": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "inCluster": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["namespace", "podLabels", "port"],
+                "properties": {
+                  "namespace": {"type": "string", "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"},
+                  "podLabels": {"allOf": [{"$ref": "#/definitions/labels"}, {"minProperties": 1}]},
+                  "port": {"$ref": "#/definitions/port", "description": "The POD port, never the Service port."}
+                }
+              }
+            },
+            "addresses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["cidr", "port"],
+                "properties": {
+                  "cidr": {"type": "string", "description": "An address with its prefix, as 192.0.2.10/32.", "pattern": "^[0-9a-fA-F.:]+/[0-9]{1,3}$", "not": {"enum": ["0.0.0.0/0", "::/0"]}},
+                  "port": {"$ref": "#/definitions/port"}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "schedule": {"type": "string", "minLength": 9},
+        "existingClaim": {"type": "string"},
+        "keepDays": {"type": "integer", "minimum": 1}
+      }
+    }
+  },
+  "definitions": {
+    "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+    "labels": {"type": "object", "additionalProperties": {"type": "string"}},
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requests": {"type": "object"},
+        "limits": {"type": "object"}
+      }
+    }
+  }
+}

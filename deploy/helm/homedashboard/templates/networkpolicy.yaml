@@ -1,0 +1,129 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy }}
+# The app takes traffic only from the ingress controller, and reaches its
+# database, DNS, the internet on 443 when internetHttps is on, and nothing
+# else until it is listed under networkPolicy.allow.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "hd.name" . }}
+  labels:
+    {{- include "hd.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ include "hd.name" . }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ required "networkPolicy.ingressNamespace is required when networkPolicy.enabled: the ingress controller's namespace" $np.ingressNamespace }}
+          {{- with $np.ingressPodLabels }}
+          podSelector:
+            matchLabels:
+              {{- toYaml . | nindent 14 }}
+          {{- end }}
+      ports:
+        - port: 8080
+          protocol: TCP
+  egress:
+    # The database.
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ include "hd.db" . }}
+      ports:
+        - port: 5432
+          protocol: TCP
+    # DNS.
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    {{- if $np.internetHttps }}
+    # The internet over https (YNAB, Google sign-in, phone push), never the
+    # cluster or the home network.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              # Tailnet and carrier-grade NAT.
+              - 100.64.0.0/10
+              # Link-local, including the cloud metadata address.
+              - 169.254.0.0/16
+      ports:
+        - port: 443
+          protocol: TCP
+    {{- end }}
+    {{- range $np.allow.inCluster }}
+    # In the cluster: namespace {{ .namespace }}, pod port {{ .port }}.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .namespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .podLabels | nindent 14 }}
+      ports:
+        - port: {{ .port }}
+          protocol: TCP
+    {{- end }}
+    {{- range $np.allow.addresses }}
+    # An address: {{ .cidr }} port {{ .port }}.
+    - to:
+        - ipBlock:
+            cidr: {{ .cidr }}
+      ports:
+        - port: {{ .port }}
+          protocol: TCP
+    {{- end }}
+---
+# The database takes traffic only from the app, the nightly dump, its own
+# instances and the CloudNativePG operator.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "hd.db" . }}
+  labels:
+    {{- include "hd.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: {{ include "hd.db" . }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: {{ include "hd.name" . }}
+        {{- if .Values.backup.enabled }}
+        - podSelector:
+            matchLabels:
+              app: {{ include "hd.name" . }}-backup
+        {{- end }}
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ include "hd.db" . }}
+      ports:
+        - port: 5432
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $np.operatorNamespace }}
+      ports:
+        - port: 5432
+          protocol: TCP
+        - port: 8000
+          protocol: TCP
+{{- end }}

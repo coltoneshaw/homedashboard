@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "hd.name" . }}-config
+  labels:
+    {{- include "hd.labels" . | nindent 4 }}
+data:
+  PUBLIC_URL: {{ .Values.publicUrl | quote }}
+  COOKIE_SECURE: "true"
+  LOG_FORMAT: json
+  LISTEN_ADDR: 0.0.0.0:8080
+  AUTH_SSO_ENABLED: {{ .Values.sso.enabled | toString | quote }}
+  {{- with .Values.trustedProxies }}
+  AUTH_TRUSTED_PROXIES: {{ join "," . | quote }}
+  {{- end }}
+  PIN_IDLE_TIMEOUT: 5m
+  PIN_MAX_AGE: 30m
+  {{- range $k, $v := .Values.extraConfig }}
+  {{ $k }}: {{ $v | toString | quote }}
+  {{- end }}

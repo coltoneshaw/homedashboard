@@ -1,0 +1,9 @@
+apiVersion: v2
+name: homedashboard
+description: The family dashboard on Kubernetes, with its database in a CloudNativePG cluster.
+type: application
+version: 0.1.0
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/coltoneshaw/homedashboard
+sources:
+  - https://github.com/coltoneshaw/homedashboard

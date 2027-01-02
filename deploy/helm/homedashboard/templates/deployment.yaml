@@ -1,0 +1,105 @@
+{{- if .Values.sso.enabled }}
+{{- $_ := required "secrets.sso is required when sso.enabled: create a Secret with AUTH_SSO_PROXY_SECRET and name it here" .Values.secrets.sso }}
+{{- if not .Values.trustedProxies }}
+{{- fail "trustedProxies is required when sso.enabled: the ingress controller's pod network" }}
+{{- end }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hd.name" . }}
+  labels:
+    {{- include "hd.labels" . | nindent 4 }}
+spec:
+  # Timer jobs, the OAuth refresh, live updates, the PIN gate and the setup
+  # code are safe across copies (Postgres holds them). Recreate means two
+  # versions never overlap on an upgrade. DATABASE_URL is the database's own
+  # read-write service, never a transaction-mode pooler.
+  replicas: {{ .Values.replicas }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: {{ include "hd.name" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "hd.name" . }}
+        {{- include "hd.labels" . | nindent 8 }}
+      annotations:
+        # A changed setting restarts the pod on upgrade.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      # The app never calls the Kubernetes API.
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Above the 5s drain plus the 15s SHUTDOWN_TIMEOUT.
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Migrates before the server starts; a failure shows as Init:Error.
+        - name: migrate
+          image: {{ include "hd.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [/usr/local/bin/homedashboard-migrate, up]
+          env:
+            {{- include "hd.databaseUrl" . | nindent 12 }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "hd.name" . }}-config
+          securityContext:
+            {{- include "hd.containerSecurity" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources.migrate | nindent 12 }}
+      containers:
+        - name: app
+          image: {{ include "hd.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: MIGRATE_ON_START
+              value: "false"
+            - name: DRAIN_DELAY
+              value: 5s
+            {{- include "hd.databaseUrl" . | nindent 12 }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "hd.name" . }}-config
+            # The seal key and every INTEGRATION_<KEY>_<NAME>. Not optional:
+            # the pod waits for it, naming the Secret, until you create it.
+            - secretRef:
+                name: {{ include "hd.integrationsSecret" . }}
+            {{- if .Values.sso.enabled }}
+            - secretRef:
+                name: {{ .Values.secrets.sso }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          # The process only: a database blip must not restart a healthy pod.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          # Pings Postgres: the pod leaves the Service while it is down.
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.resources.app | nindent 12 }}
+          securityContext:
+            {{- include "hd.containerSecurity" . | nindent 12 }}

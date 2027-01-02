@@ -1,0 +1,62 @@
+{{- if .Values.backup.enabled }}
+# The nightly dump: pg_dump to a volume that is not the database's own. The
+# command is in view below; change it here if yours differs.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "hd.name" . }}-backup
+  labels:
+    {{- include "hd.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app: {{ include "hd.name" . }}-backup
+            {{- include "hd.labels" . | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            # The postgres user of the CloudNativePG image.
+            runAsUser: 26
+            runAsGroup: 26
+            fsGroup: 26
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: dump
+              # The database's own image: pg_dump matches the server.
+              image: {{ .Values.postgres.image }}
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  f="/backup/{{ include "hd.name" . }}-$(date -u +%Y%m%dT%H%M%SZ).dump"
+                  pg_dump -Fc -d "$DATABASE_URL" -f "$f.part"
+                  mv "$f.part" "$f"
+                  ls -l "$f"
+                  find /backup -maxdepth 1 -name '{{ include "hd.name" . }}-*.dump' -mtime +{{ .Values.backup.keepDays }} -print -delete
+              env:
+                {{- include "hd.databaseUrl" . | nindent 16 }}
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+              securityContext:
+                {{- include "hd.containerSecurity" . | nindent 16 }}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {memory: 256Mi}
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: {{ required "backup.existingClaim is required when backup.enabled: a PersistentVolumeClaim you created, on other storage than the database" .Values.backup.existingClaim }}
+{{- end }}
