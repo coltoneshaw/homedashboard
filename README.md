@@ -274,6 +274,8 @@ What sets the floor: the build's syntax (class fields and `??=`, Safari 14.1 and
 
 The deployment is Docker Compose: the app and Postgres on one host, from the published image. One replica; the manifests of a cluster stay at one too, as the owner's choice. This path is the one `make compose-smoke` walks (see the end of this section), in the same order, so the two tell the same story. Only a published release is deployed, never a branch, `latest` or a checkout.
 
+`docs/install.md` is the same path as one page from start to finish, with first setup, sign-in, services, backups and upgrades.
+
 ### What you need
 
 - A host with Docker and the Compose plugin (`docker compose version` prints a version).
