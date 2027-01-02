@@ -1,6 +1,7 @@
 import { IconAddressBook } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { PeoplePage } from './PeoplePage';
+import { PersonPage } from './PersonPage';
 
 /**
 People: the contacts outside the house the family keeps birthdays and
@@ -11,5 +12,8 @@ export const contactsModule = defineModule({
   id: 'contacts',
   name: 'People',
   nav: { to: '/people', label: 'People', icon: IconAddressBook, isMore: true },
-  routes: [{ path: '/people', Component: PeoplePage }],
+  routes: [
+    { path: '/people', Component: PeoplePage },
+    { path: '/people/:id', Component: PersonPage, title: 'Person', parent: '/people' },
+  ],
 });

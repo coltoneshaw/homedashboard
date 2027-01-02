@@ -1,12 +1,12 @@
 import { IconLock } from '@tabler/icons-react';
 import { Group, SimpleGrid, Stack } from '@mantine/core';
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { Page, useShouldShowParentButtons } from '@/shared/board';
 import { Button, Icon, Notice, PersonAvatar, Panel, PressRow, Text } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { PeopleContact } from '@/lib/wire';
 import { KIND_ICONS } from './kindIcons';
-import { PersonDialog } from './PersonDialog';
 import { PersonForm } from './PersonForm';
 import { dateWords, glanceWords } from './peopleWords';
 import { usePeople } from './usePeople';
@@ -19,15 +19,15 @@ everyone else.
 export function PeoplePage() {
   const people = usePeople();
   const canChange = useShouldShowParentButtons();
-  const [openedId, setOpenedId] = useState<number>();
-  const [mode, setMode] = useState<'add' | 'edit'>();
+  const navigate = useNavigate();
+  const [isAdding, setIsAdding] = useState(false);
   return (
     <Page
       actions={
         canChange ? (
           <Button
             onClick={() => {
-              setMode('add');
+              setIsAdding(true);
             }}
           >
             Add person
@@ -37,7 +37,6 @@ export function PeoplePage() {
     >
       <QueryState query={people} errorTitle="Could not load the people">
         {(list) => {
-          const opened = list.find((each) => each.id === openedId);
           return (
             <>
               {list.length === 0 ? (
@@ -49,7 +48,7 @@ export function PeoplePage() {
                       canChange ? (
                         <Button
                           onClick={() => {
-                            setMode('add');
+                            setIsAdding(true);
                           }}
                         >
                           Add person
@@ -65,36 +64,20 @@ export function PeoplePage() {
                       key={person.id}
                       person={person}
                       onOpen={() => {
-                        setOpenedId(person.id);
+                        void navigate(`/people/${person.id}`);
                       }}
                     />
                   ))}
                 </SimpleGrid>
               )}
-              {opened !== undefined && mode === undefined ? (
-                <PersonDialog
-                  person={opened}
-                  {...(canChange
-                    ? {
-                        onEdit: () => {
-                          setMode('edit');
-                        },
-                      }
-                    : {})}
+              {isAdding ? (
+                <PersonForm
+                  opened
                   onClose={() => {
-                    setOpenedId(undefined);
+                    setIsAdding(false);
                   }}
                 />
               ) : null}
-              {mode === undefined ? null : (
-                <PersonForm
-                  {...(mode === 'edit' && opened !== undefined && { person: opened })}
-                  opened
-                  onClose={() => {
-                    setMode(undefined);
-                  }}
-                />
-              )}
             </>
           );
         }}
