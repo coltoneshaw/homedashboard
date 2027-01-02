@@ -49,6 +49,17 @@ Both are a parent's, for a project the parent may see (404 otherwise), and answe
 
 Projects never reads Goals' tables. It keeps the links in `project_goals` and asks Goals which of them the reader may see through `home.GoalSeer.SeenGoals`, which only Goals answers: one query for all the ids of a listing, and a hidden goal and one that is not there are dropped the same way, at the same cost. With Goals off it answers none, and no link is sent. `project_goals.series_id` references `goal_series` with `ON DELETE CASCADE`, so deleting the last goal of a series removes the series and its links: this is the cross-module reference rule in `docs/sql.md` section 1, and the key is the one place the schema can hold that a link names a real goal.
 
+## Guests
+
+A parent may say which contacts (People, `docs/people.md`) are coming to a project, up to 40. A guest is only coming: not a person on the project, never given a task, never in a household picker. A project sends the guests the reader may see as `guests`, `[{contactId, name}]`, in the order added, and nothing else about a contact. It is left out when there are none, and a guest the reader may not see is left out too.
+
+- `POST /projects/{id}/guests` `{contactId}`: adds the guest, 204. Adding again changes nothing. A contact the parent may not see, or that is not there, is 404. A 41st guest the parent sees is 409; guests they may not see are not counted.
+- `DELETE /projects/{id}/guests/{contactId}`: takes the guest off, 204. 404 when there is none the parent sees.
+
+Both are a parent's, for a project the parent may see (404 otherwise), and answer 409 on a project that is over; its guests stay and are listed. A template never carries a guest. Both tell `projects.changed` on `projects` and `contacts`, since a contact's page lists its projects.
+
+Projects never reads People's tables. It keeps the links in `project_guests` and asks People which of them the reader may see through `home.ContactSeer.SeenContacts`, the same one rule every contact read uses; it answers only a name, fails closed with no one signed in, and drops a hidden contact and a missing one the same way. `project_guests.contact_id` references `contacts` with `ON DELETE CASCADE`, so removing a contact takes it off every project. The other way, People asks `home.GuestSeer.ComingTo` for the projects a contact is coming to, and Projects answers only those the reader may see, by the same rule `GET /projects` uses. With either module off the seam answers none.
+
 ## Money
 
 A parent links a project to one budget category. A project stores a reference (the category's outside id, `project_money.category_ref`) and never an amount or a name: the screen reads those from Money itself, `GET /money/categories/{ref}`, which only a parent may. The link is sent only to a parent, as `money`, `{ref}`. Anyone else is sent the project as if it had none, the same bytes, and Projects does not even ask Money for them.
@@ -95,7 +106,7 @@ The board is held by the module (`made_boards.module`): `/made-boards` refuses t
 
 Who sees the board and the list is who sees the project. Both sit under it (`under_thing` = `projects.<id>`, so the project's id is taken from its identity first) and have no rule of their own: the made-board reads and the list kit ask `kit.UnderChain`, `projects.<id>` then `projects.everything`, in the one place each picks its chain, and list events go to that audience too. Visibility does not offer them, and a rule put on `board.<key>` or `lists.<id>` of one is refused (409). Only `MakeBoard.Under` and `MakeList.Under` set it, for the calling module's own thing, on a held board or a managed kind; the schema checks the module prefix as well.
 
-`projects.made` tells `projects, lists, dashboard, visibility, modules, calendar, meals, today`; `projects.changed` tells `projects, lists, dashboard, visibility, modules, calendar, today`, for a change and for linking or dropping a goal or a budget category (no event of its own, so a reader who may not see the link cannot tell one moved); `projects.state` tells `projects, lists, dashboard, modules, calendar`; `projects.lists` tells `projects, lists, dashboard, today`; `projects.templates` tells `projects`. They carry only the type and topics: no id, name or count, so a reader who cannot see a project learns nothing from them.
+`projects.made` tells `projects, lists, dashboard, visibility, modules, calendar, meals, today`; `projects.changed` tells `projects, lists, dashboard, visibility, modules, calendar, today`, for a change and for linking or dropping a goal or a budget category (no event of its own, so a reader who may not see the link cannot tell one moved), and `projects, contacts` for adding or taking off a guest; `projects.state` tells `projects, lists, dashboard, modules, calendar`; `projects.lists` tells `projects, lists, dashboard, today`; `projects.templates` tells `projects`. They carry only the type and topics: no id, name or count, so a reader who cannot see a project learns nothing from them.
 
 ## Not yet
 

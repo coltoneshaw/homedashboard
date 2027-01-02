@@ -47,6 +47,10 @@ A contact may have one list of gift ideas, the list kind `contacts.gifts` (ticks
 - `PUT /contacts/{id}/details`: a parent signed in as a person only (a service token of any scope gets 403). The whole part in one save; an empty field clears it and an empty body clears them all. Tells `contacts`.
 - `POST /contacts/{id}/touches` (`{kind, day?}`, day today when left out) and `DELETE /contacts/{id}/touches/{touchId}`: a parent signed in as a person only (403 for a service token). Each answers the contact with its `touch` part and tells `contacts`. A touch that is not this contact's is 404.
 
+## Coming to a project
+
+A parent adds a contact to a project as a guest (`docs/projects.md`, "Guests"). `GET /contacts/{id}`, and the answers of the one-contact writes, carry `projects`: `[{projectId, name, day?, isOver, page}]`, the projects the contact is coming to that the reader may see, those still going first, then by day. It is left out when there are none, and never on the list. People never reads Projects' tables: it asks `home.GuestSeer.ComingTo`, and answers Projects' `home.ContactSeer.SeenContacts` with only a name, through `visible`. Removing a contact takes it off every project and tells `projects` too.
+
 ## The next date
 
 Each contact carries `next`: its soonest date from today on, counted with the server's clock in the household's zone. Today counts (`daysAway` 0). A February 29 date falls on February 28 in other years. `years` (the age or the anniversary) is sent only when the year is known.

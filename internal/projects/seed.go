@@ -3,6 +3,7 @@ package projects
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
@@ -132,6 +133,33 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	}
 	if err := s.seedList(ctx, env.DB, in.Name, "Snacks", snacks); err != nil {
 		return fmt.Errorf("projects: seed: %w", err)
+	}
+	if err := seedGuests(ctx, env, in.Name, "Grandma Rose", "Uncle Ray"); err != nil {
+		return fmt.Errorf("projects: seed: %w", err)
+	}
+	return nil
+}
+
+// seedGuests has the contacts of those names, as Contacts' seed marked
+// them, coming to the project of that name. A contact the seed did not make
+// this time is left out; adding one again changes nothing.
+func seedGuests(ctx context.Context, env *seed.Env, project string, names ...string) error {
+	have, err := listProjects(ctx, env.DB)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(have, func(p projectRow) bool { return p.name == project })
+	if i < 0 {
+		return nil
+	}
+	for _, name := range names {
+		id, ok := env.Marked(seed.ContactMark(name))
+		if !ok {
+			continue
+		}
+		if err := linkGuest(ctx, env.DB, have[i].id, id, env.Clock.Now()); err != nil {
+			return err
+		}
 	}
 	return nil
 }

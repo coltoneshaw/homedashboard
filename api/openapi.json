@@ -11882,6 +11882,15 @@
           "next": {
             "$ref": "#/components/schemas/PeopleNextDate"
           },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/PeopleProject"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "relatedTo": {
             "format": "int64",
             "type": "integer"
@@ -12255,6 +12264,35 @@
           "kind",
           "date",
           "daysAway"
+        ],
+        "type": "object"
+      },
+      "PeopleProject": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "type": "string"
+          },
+          "isOver": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "page": {
+            "type": "string"
+          },
+          "projectId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "projectId",
+          "name",
+          "isOver",
+          "page"
         ],
         "type": "object"
       },
@@ -12974,6 +13012,15 @@
               "null"
             ]
           },
+          "guests": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectGuest"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -13138,6 +13185,39 @@
         },
         "required": [
           "seriesId"
+        ],
+        "type": "object"
+      },
+      "ProjectGuest": {
+        "additionalProperties": false,
+        "properties": {
+          "contactId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contactId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ProjectGuestInput": {
+        "additionalProperties": false,
+        "properties": {
+          "contactId": {
+            "description": "The contact's id, from People.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contactId"
         ],
         "type": "object"
       },
@@ -18376,7 +18456,7 @@
     },
     "/contacts/{id}": {
       "delete": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. The gift list goes with it, rows and all.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. The gift list goes with it, rows and all, and it is taken off every project it was coming to.",
         "operationId": "remove-people-contact",
         "parameters": [
           {
@@ -18428,11 +18508,12 @@
           "contacts",
           "calendar",
           "today",
-          "lists"
+          "lists",
+          "projects"
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\n404 when the reader may not see it. details and touch are sent to a parent signed in as a person only, and are absent for anyone else.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\n404 when the reader may not see it. details and touch are sent to a parent signed in as a person only, and are absent for anyone else. projects holds only the projects the reader may see.",
         "operationId": "get-people-contact",
         "parameters": [
           {
@@ -31290,6 +31371,140 @@
         ]
       }
     },
+    "/projects/{id}/guests": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. A guest is only coming: never a person on the project and never given a task. Adding again changes nothing. 404 for a contact the parent may not see or that is not there. 409 on a project that is over, or with 40 guests the parent sees. Removing the contact takes it off.",
+        "operationId": "link-project-guest",
+        "parameters": [
+          {
+            "description": "The project's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The project's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectGuestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add a contact coming to a project",
+        "tags": [
+          "Projects"
+        ],
+        "x-event": "projects.changed",
+        "x-module": "projects",
+        "x-topics": [
+          "projects",
+          "contacts"
+        ]
+      }
+    },
+    "/projects/{id}/guests/{contactId}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. 404 when the contact is not coming or the parent may not see it. 409 on a project that is over.",
+        "operationId": "unlink-project-guest",
+        "parameters": [
+          {
+            "description": "The project's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The project's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The contact's id.",
+            "in": "path",
+            "name": "contactId",
+            "required": true,
+            "schema": {
+              "description": "The contact's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Take a contact off a project",
+        "tags": [
+          "Projects"
+        ],
+        "x-event": "projects.changed",
+        "x-module": "projects",
+        "x-topics": [
+          "projects",
+          "contacts"
+        ]
+      }
+    },
     "/projects/{id}/lists": {
       "post": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nParents only. A plain list under the project: whoever sees the project sees it, and anyone adds to it and ticks it, as on the tasks list. 409 on a project that is over, with 6 lists already, or with a list of that name.",
@@ -35325,8 +35540,8 @@
           "calendar",
           "chores",
           "goals",
-          "projects",
           "contacts",
+          "projects",
           "house",
           "movies",
           "fitness",
@@ -35409,8 +35624,8 @@
           "calendar",
           "chores",
           "goals",
-          "projects",
           "contacts",
+          "projects",
           "house",
           "movies",
           "fitness",

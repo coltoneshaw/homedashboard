@@ -1178,6 +1178,32 @@ export interface PeopleContact {
    * only by GET /contacts/{id} and the answers of their writes.
    */
   touch?: PeopleTouch;
+  /**
+   * Projects are the projects they are coming to that the reader may
+   * see, the going ones first, each by its day. Only by GET
+   * /contacts/{id} and the answers of writes that send one contact;
+   * left out when there are none.
+   */
+  projects?: PeopleProject[];
+}
+/**
+ * PeopleProject is a project a contact is coming to.
+ */
+export interface PeopleProject {
+  projectId: number /* int64 */;
+  name: string;
+  /**
+   * Day is YYYY-MM-DD; left out when the project has none.
+   */
+  day?: string;
+  /**
+   * IsOver is true for a project a parent has said is over.
+   */
+  isOver: boolean;
+  /**
+   * Page opens the project's board.
+   */
+  page: string;
 }
 /**
  * PeopleTouch is how the family keeps in touch with a contact, for the
@@ -6362,6 +6388,13 @@ export interface Project {
    * are sent them the same.
    */
   money?: ProjectMoney;
+  /**
+   * Guests are the contacts coming to it that the reader may see, the
+   * first added first. Left out when there are none, so a project with
+   * no guest and one whose guests the reader may not see are sent the
+   * same. A guest is only coming: never one of the household.
+   */
+  guests?: ProjectGuest[];
 }
 /**
  * ProjectMoney is the budget category a project links to: the budget app's
@@ -6381,6 +6414,20 @@ export interface ProjectMoney {
  */
 export interface ProjectMoneyInput {
   ref: string;
+}
+/**
+ * ProjectGuestInput is the body of POST /projects/{id}/guests.
+ */
+export interface ProjectGuestInput {
+  contactId: number /* int64 */;
+}
+/**
+ * ProjectGuest is a contact coming to a project: a contact id, never a
+ * household person's.
+ */
+export interface ProjectGuest {
+  contactId: number /* int64 */;
+  name: string;
 }
 /**
  * ProjectGoal is a goal a project links to. The screen shows it as the goal

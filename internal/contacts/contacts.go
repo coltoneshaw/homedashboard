@@ -89,7 +89,7 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("get-people-contact", http.MethodGet, "/contacts/{id}",
 		"One contact with its dates", "People", auth.CapWall,
 		kit.Describe("404 when the reader may not see it. details and touch are sent to a parent signed in as a person "+
-			"only, and are absent for anyone else.")), s.get)
+			"only, and are absent for anyone else. projects holds only the projects the reader may see.")), s.get)
 	huma.Register(api, kit.Op("add-people-contact", http.MethodPost, "/contacts",
 		"Add a contact", "People", auth.CapParent, kit.Status(http.StatusCreated),
 		kit.Describe("Parents only. 422 for a label on a birthday or an anniversary, an other date without one, a day "+
@@ -112,8 +112,9 @@ func (s *Service) Routes(api huma.API) {
 		kit.Tells(eventChanged, ID)), s.setDetails)
 	huma.Register(api, kit.Op("remove-people-contact", http.MethodDelete, "/contacts/{id}",
 		"Remove a contact, its dates and its gift ideas", "People", auth.CapParent, kit.Status(http.StatusNoContent),
-		kit.Describe("Parents only. The gift list goes with it, rows and all."),
-		kit.Tells(eventRemoved, ID, "calendar", "today", kit.ListsTopic)), s.remove)
+		kit.Describe("Parents only. The gift list goes with it, rows and all, and it is taken off every project it "+
+			"was coming to."),
+		kit.Tells(eventRemoved, ID, "calendar", "today", kit.ListsTopic, "projects")), s.remove)
 	s.touchRoutes(api)
 	s.giftRoutes(api)
 }
@@ -207,6 +208,9 @@ func (s *Service) read(ctx context.Context, q store.Querier, id int64) (*contact
 		return nil, err
 	}
 	out := &contactOutput{Body: contactFor(&seen[0], local.Today, names)}
+	if out.Body.Projects, err = s.comingTo(ctx, id); err != nil {
+		return nil, err
+	}
 	if seesDetails(auth.From(ctx)) {
 		d, err := getDetails(ctx, q, id)
 		if err != nil {
