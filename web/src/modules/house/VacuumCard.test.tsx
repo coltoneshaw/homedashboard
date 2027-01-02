@@ -13,6 +13,7 @@ function draw(state: VacuumState, onRun: (action: VacuumAction) => void = () => 
 describe('VacuumCard', () => {
   it.each<[VacuumState, string, string[]]>([
     ['docked', 'Docked', ['Start']],
+    ['idle', 'Idle', ['Start', 'Send home']],
     ['cleaning', 'Cleaning', ['Pause', 'Send home']],
     ['paused', 'Paused', ['Start', 'Send home']],
     ['returning', 'Going home', ['Start']],
@@ -25,6 +26,14 @@ describe('VacuumCard', () => {
       const button = screen.getByRole('button', { name });
       if (enabled.includes(name)) expect(button).toBeEnabled();
       else expect(button).toBeDisabled();
+    }
+  });
+
+  it("says a state it does not know in the server's own word, with no button to press", () => {
+    draw('mopping' as unknown as VacuumState);
+    expect(screen.getByText('mopping')).toBeInTheDocument();
+    for (const name of ['Start', 'Pause', 'Send home']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
     }
   });
 

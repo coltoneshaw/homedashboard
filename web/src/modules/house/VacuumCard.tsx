@@ -61,7 +61,11 @@ One vacuum: what it is doing, its battery, and the three buttons. Only the
 button that fits the state is strong; one that does nothing now is plain.
 */
 export function VacuumCard({ vacuum, isBusy, refusal, onRun }: VacuumCardProperties) {
-  const fit = fits[vacuum.state];
+  // The server may one day send a state this screen does not know: its own word, no button.
+  const known: Partial<Record<string, (typeof fits)[VacuumState]>> = fits;
+  const fit = known[vacuum.state] ?? { main: undefined, ok: [] };
+  const wordsOf: Partial<Record<string, string>> = stateWords;
+  const words = wordsOf[vacuum.state] ?? vacuum.state;
   return (
     <Stack gap="sm" flex={1}>
       <FailCallout error={refusal} />
@@ -74,7 +78,7 @@ export function VacuumCard({ vacuum, isBusy, refusal, onRun }: VacuumCardPropert
           />
           <Stack gap={0} flex={1} miw={0}>
             <Text size="xl" kind="strong" tone={vacuum.state === 'error' ? 'attention' : 'plain'}>
-              {stateWords[vacuum.state]}
+              {words}
               {vacuum.needsPin ? <NeedsPin /> : null}
             </Text>
             {vacuum.state === 'error' ? (

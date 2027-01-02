@@ -47,6 +47,19 @@ describe('VacuumTile', () => {
     expect(await screen.findByText(words)).toBeInTheDocument();
   });
 
+  it("heads each card with that vacuum's own name", async () => {
+    draw(
+      {
+        'GET /house': () =>
+          house({
+            vacuums: [houseVacuum(), houseVacuum({ id: 'vacuum.second', name: 'Second' })],
+          }),
+      },
+      2,
+    );
+    expect(await screen.findByText('Second')).toBeInTheDocument();
+  });
+
   it('says there is no vacuum when the house has none', async () => {
     draw({ 'GET /house': () => house({ vacuums: [] }) });
     expect(await screen.findByText('No vacuum')).toBeInTheDocument();

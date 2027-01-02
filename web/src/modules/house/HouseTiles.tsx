@@ -78,6 +78,10 @@ const NOT_CONNECTED = {
 interface HouseTileProperties {
   label: string;
   /**
+  A heading the house itself gives, when it has one; else `label`.
+  */
+  nameOf?: (house: House) => string | undefined;
+  /**
   What the tile says about itself, worked out from the house. Left out, or
   undefined, nothing is said.
   */
@@ -98,8 +102,17 @@ A House tile: the one read of the house, drawn when Home Assistant is
 connected, and the notice that says it is not when it is not. What the tile
 says about itself comes only from a read that worked.
 */
-function HouseTile({ label, hint, onOpen, isEmpty, emptyTitle, children }: HouseTileProperties) {
+function HouseTile({
+  label: plainLabel,
+  nameOf,
+  hint,
+  onOpen,
+  isEmpty,
+  emptyTitle,
+  children,
+}: HouseTileProperties) {
   const query = useHouse();
+  const label = (query.data && nameOf?.(query.data)) ?? plainLabel;
   const frame = { label, ...(onOpen && { onOpen }) };
   if (query.data && !query.data.isConnected) {
     return <WidgetTile {...frame} notConnected={NOT_CONNECTED} />;
@@ -884,6 +897,7 @@ export function VacuumTile({ settings }: WidgetProperties<VacuumSettings>) {
   return (
     <HouseTile
       label="Robot vacuum"
+      nameOf={(house) => house.vacuums[settings.which - 1]?.name}
       hint={vacuumHint}
       isEmpty={(house) => house.vacuums[settings.which - 1] === undefined}
       emptyTitle="No vacuum"
