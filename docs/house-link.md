@@ -1,6 +1,6 @@
 # The Home Assistant link
 
-The design for a Home Assistant integration that links to the wall (issue 1736, pieces A1 to A3). Built so far: the link token's server side (section 19) and Admin's status read (section 13); the link and the facts routes are not yet. It is written so a builder in the integration's repo (Python) and a builder here (Go) can each build their half from it alone.
+The design for a Home Assistant integration that links to the wall (issue 1736, pieces A1 to A3). Built so far: the link token's server side (section 19), Admin's status read (section 13) and the link route (B3: sections 1 to 3, 8, 12 to 14), which holds the connection and changes nothing in the house yet; the facts route is not yet. It is written so a builder in the integration's repo (Python) and a builder here (Go) can each build their half from it alone.
 
 Instead of the wall holding a Home Assistant token and reading it on a timer (`docs/house.md`), a custom integration inside Home Assistant opens one connection to the wall. It sends what the household picked in Home Assistant, and the wall sends commands back on the same connection. The wall holds no Home Assistant token and never calls Home Assistant.
 
@@ -19,7 +19,7 @@ Samples in this doc are made up: Robot vacuum, Kitchen, Hall, Living room, and A
 
 `GET /api/v1/house/link`, upgraded to a websocket (RFC 6455). It is the only route the link uses. Messages are JSON, one object per text frame, each with a `type`. Binary frames are refused.
 
-It is a module route of House. When House is off, or Home Assistant's way in is the REST hub (until B11), the route answers 404.
+It is a module route of House. Home Assistant's way in is the link exactly when a live Home Assistant link token exists (section 19); otherwise it is the REST hub. One function answers it (`linkIsTheWayIn` in `internal/house/link.go`), so a house has one way in at a time. When House is off, or no live link token exists, the route answers 404, decided before the token is looked at: a house that never chose the link shows no route.
 
 ## 2. How a connection proves itself
 
@@ -27,7 +27,7 @@ It is a module route of House. When House is off, or Home Assistant's way in is 
 - **Nothing in the URL.** An upgrade whose URL has any query string, empty or not, is refused with 400 before the token is read. URLs end up in proxy logs, and a token there is never accepted. The request log line for this route keeps the path only, as it does for every route today (`method`, `path`, `route`, status), never the query, so nothing in a URL is written down.
 - **No cookie.** An upgrade request that carries a `Cookie` header is refused with 403. The link is not for a browser, and this keeps a signed-in browser's cookie from ever standing behind it.
 - **No `Origin`.** An upgrade request that carries an `Origin` header is refused with 403. Every browser sends `Origin` on a websocket; Home Assistant's client (aiohttp) does not. This closes cross-site websocket hijacking whatever the browser does with cookies.
-- **Checked before the upgrade.** A bad, revoked or wrong-scope token gets a plain HTTP 401 with the platform's error body, and no websocket. It counts in the same rate limit as any wrong token.
+- **Checked before the upgrade.** A missing, bad or revoked token gets a plain HTTP 401 with the platform's error body, and a token of another scope a 403, with no websocket opened and nothing of the header logged. It is the platform's one token check, the same as every token's, with no limit of its own.
 - **TLS** is the household's reverse proxy's, as for the rest of the wall. The integration refuses an `http://` address unless the person setting it up ticks "this address is inside my home network".
 
 The token is not looked up again for each message. Revoking it closes the link at once (section 19).
@@ -392,7 +392,7 @@ A test walks every registered route with this token and holds each to 403 but th
 - Admin shows when it was made, by whom, and when it was last used; never the token.
 - It does not expire on its own. Revoke it to end it.
 
-**Built (B2):** the scope, the allowlist (`homeAssistantRoutes` in `internal/httpapi/houselinkgate.go`, checked in `authenticate` before anything else answers), `auth.CapHomeAssistant` for the two routes when they come, and `GET`, `POST` and `DELETE /house/link/token`. The walk over every route is `TestHomeAssistantTokenReachesOnlyItsRoutes`, with stand-ins at the two paths until B3 and D register them. Closing an open link with 4001 comes with the link (B3): both writes already tell `token.revoked` on `tokens`, the event a stream a token opened ends on.
+**Built (B2):** the scope, the allowlist (`homeAssistantRoutes` in `internal/httpapi/houselinkgate.go`, checked in `authenticate` before anything else answers), `auth.CapHomeAssistant` for the two routes when they come, and `GET`, `POST` and `DELETE /house/link/token`. The walk over every route is `TestHomeAssistantTokenReachesOnlyItsRoutes`, with a stand-in at the facts path until D registers it. The link (B3) closes with 4001 when `token.revoked` is told on the bus and its own token is no longer live.
 
 ## 20. Facts that leave the wall (A3)
 

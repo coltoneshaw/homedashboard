@@ -149,7 +149,8 @@ func New(d Deps) *Server {
 }
 
 // newAPI builds the typed API on a mux: the document's settings, then who
-// may call (authenticate), then whether the module is on (moduleGate).
+// may call (socketGate, authenticate), then whether the module is on
+// (moduleGate).
 func (s *Server) newAPI(mux humago.Mux) huma.API {
 	cfg := huma.DefaultConfig("homedashboard", s.version)
 	cfg.Servers = []*huma.Server{{URL: APIPrefix}}
@@ -165,6 +166,7 @@ func (s *Server) newAPI(mux humago.Mux) huma.API {
 	api := humago.NewWithPrefix(mux, APIPrefix, cfg)
 	api.UseMiddleware(noStore)
 	api.UseMiddleware(s.audit)
+	api.UseMiddleware(s.socketGate(api))
 	api.UseMiddleware(s.authenticate(api))
 	api.UseMiddleware(s.moduleGate(api))
 	api.UseMiddleware(s.tell)
@@ -528,6 +530,10 @@ type auditedRequest struct {
 	recorded bool
 }
 
+// Unwrap lets humago.Unwrap reach the request and writer under it, as a
+// socket's upgrade needs.
+func (a *auditedRequest) Unwrap() huma.Context { return a.request }
+
 // SetStatus records the request the first time.
 func (a *auditedRequest) SetStatus(code int) {
 	if !a.recorded {
@@ -646,6 +652,10 @@ type toldRequest struct {
 	publish func()
 	told    bool
 }
+
+// Unwrap lets humago.Unwrap reach the request and writer under it, as a
+// socket's upgrade needs.
+func (t *toldRequest) Unwrap() huma.Context { return t.request }
 
 // SetStatus publishes on the first success.
 func (t *toldRequest) SetStatus(code int) {

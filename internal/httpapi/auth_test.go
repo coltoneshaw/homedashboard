@@ -171,6 +171,11 @@ func TestEveryOperationEnforcesItsCapability(t *testing.T) {
 			// own test.
 			continue
 		}
+		if kit.IsSocket(o.op) {
+			// A socket route answers 404 to everyone until its way in is
+			// open; its refusals are checked in its own test.
+			continue
+		}
 		need, _ := kit.CapOf(o.op)
 		for _, caller := range callers {
 			// An empty body: enough to be refused by the capability check,
