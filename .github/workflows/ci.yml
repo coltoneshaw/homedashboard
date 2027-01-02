@@ -106,6 +106,9 @@ jobs:
 
       - run: make ci-go-static
 
+      # Asks the registries for each image's manifest (no pull, no secret).
+      - run: make k8s-images-check
+
       # internal/buildtest reads every tracked file, so it runs on every pull
       # request, here, where no database is needed.
       - run: make test-static

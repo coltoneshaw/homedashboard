@@ -326,7 +326,7 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 	echo "!! port $(1) is taken: another checkout or a server left running. Stop it, or export $(2)=... (see make ports)"; exit 1; fi
 
 .PHONY: help api-walk check ci-go ci-go-static ci-web ci-web-static test-a test-b test-static go-groups-check ci-changes ui-shards-check ui-e2e-shards-check ui-e2e-browser tools print-tool-versions \
-        k8s-check k8s-schemas-refresh fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
+        k8s-check k8s-images-check k8s-schemas-refresh fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-test-changed ui-deadcode ui-build ui-bundle ui-e2e ui-layout-report webui-check ui-check \
         build build-bundled build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports mock-ynab mock-google mock worker-guard e2e-guard \
@@ -422,6 +422,15 @@ k8s-check: $(KUSTOMIZE) $(KUBECONFORM) ## Build deploy/k8s and check it against 
 # was dropped from the lists stays until someone deletes it.
 override K8S_SCHEMA_KINDS := deployment-apps-v1 networkpolicy-networking-v1 configmap-v1 namespace-v1 service-v1
 override K8S_SCHEMA_CRDS  := postgresql.cnpg.io/cluster_v1 traefik.io/ingressroute_v1alpha1
+# Asks each registry for the manifest of every image the built manifests name
+# (a HEAD request, no pull, no secret) and fails when one does not exist. It
+# needs the network, so it is its own target: CI runs it, make check does not.
+k8s-images-check: $(KUSTOMIZE) ## Check that every image deploy/k8s names exists in its registry (needs the network)
+	@for d in $(K8S_DIRS); do \
+		echo "==> k8s-images-check $$d"; \
+		$(KUSTOMIZE) build $$d | sh deploy/k8s/images-check.sh || exit 1; \
+	done
+
 k8s-schemas-refresh: ## Download the schemas deploy/k8s needs into deploy/k8s/schemas (needs the network)
 	@set -e; mkdir -p $(TOOLS_DIR)/k8s-schemas-download; \
 	for f in $(K8S_SCHEMA_KINDS); do \
