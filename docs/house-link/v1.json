@@ -1,6 +1,6 @@
 {
   "protocol": 1,
-  "about": "Recorded messages for docs/house-link.md, version 1. up is Home Assistant to the wall, down is the wall to Home Assistant. Both repos test against these.",
+  "about": "Recorded messages for docs/house-link.md, version 1. up is Home Assistant to the wall, down is the wall to Home Assistant. Both repos test against these. A message with a refused field is one the wall refuses, and that field says how.",
   "messages": {
     "hello": {
       "direction": "up",
@@ -105,6 +105,11 @@
     "state-sensor-open": {
       "direction": "up",
       "message": { "type": "state", "thing": { "id": "binary_sensor.kitchen_window", "kind": "sensor", "name": "Kitchen window", "area": "kitchen", "reachable": true, "reads": "open", "on": true } }
+    },
+    "refused-wrong-kind": {
+      "direction": "up",
+      "refused": "closes the link with 4006: the id's domain is lock, so its kind must be lock",
+      "message": { "type": "state", "thing": { "id": "lock.front_door", "kind": "sensor", "name": "Front door", "reachable": true, "reads": "open", "on": false } }
     },
     "gone": {
       "direction": "up",

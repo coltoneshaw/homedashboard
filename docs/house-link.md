@@ -24,7 +24,7 @@ It is a module route of House. When House is off, or Home Assistant's way in is 
 ## 2. How a connection proves itself
 
 - **The token, in a header.** The upgrade request carries `Authorization: Bearer <token>`, a Home Assistant link token (section 19). Nothing else opens it: no cookie, no device, no PIN session, no token of another scope.
-- **Never in the URL.** A token in the query string is refused, and never logged. URLs end up in proxy logs.
+- **Nothing in the URL.** An upgrade whose URL has any query string, empty or not, is refused with 400 before the token is read. URLs end up in proxy logs, and a token there is never accepted. The request log line for this route keeps the path only, as it does for every route today (`method`, `path`, `route`, status), never the query, so nothing in a URL is written down.
 - **No cookie.** An upgrade request that carries a `Cookie` header is refused with 403. The link is not for a browser, and this keeps a signed-in browser's cookie from ever standing behind it.
 - **No `Origin`.** An upgrade request that carries an `Origin` header is refused with 403. Every browser sends `Origin` on a websocket; Home Assistant's client (aiohttp) does not. This closes cross-site websocket hijacking whatever the browser does with cookies.
 - **Checked before the upgrade.** A bad, revoked or wrong-scope token gets a plain HTTP 401 with the platform's error body, and no websocket. It counts in the same rate limit as any wrong token.
@@ -92,8 +92,8 @@ Every thing has these fields:
 
 | Field | Type | Limit |
 |---|---|---|
-| `id` | string | Home Assistant's entity id, 3 to 120 characters, plain text. The key the wall keeps it by |
-| `kind` | string | one of the kinds below. A thing never changes kind; a `state` with a new kind for a known id is refused (4006) |
+| `id` | string | Home Assistant's entity id, 3 to 120 characters matching `^[a-z_]+\.[a-z0-9_]+$`. Its domain (the part before the dot) must be its kind's, as the table below says; anything else closes the link with 4006. The key the wall keeps it by |
+| `kind` | string | one of the kinds below, and only one the id's domain allows. A thing never changes kind, and that holds for a gone row too: a `state` with a new kind for an id the wall holds, gone or not, is refused (4006), so a parent's PIN choice never comes back meaning something else |
 | `name` | string | 1 to 200 characters sent; the wall keeps 80 after the plain-text rule, and the id when nothing is left |
 | `area` | string or absent | an area id from the last `snapshot` or `areas`. Kept for lights, speakers, switches and sensors; ignored for other kinds |
 | `reachable` | boolean | false when Home Assistant says `unavailable` or `unknown`. The wall then keeps the thing as unreachable and does not read its other fields as the truth |
@@ -115,6 +115,8 @@ Then each kind's own fields. A field not in its kind's row is refused (4006), so
 | `bins` | a binary sensor picked as the bins | `on` boolean: the bins are out |
 | `switch` | `switch.*`, `input_boolean.*` | `on` boolean |
 | `sensor` | `sensor.*`, `binary_sensor.*` | `reads` one of `number`, `open`, `motion`, `wet`. For `number`: `value` a number from -1e9 to 1e9, at most 3 places, and `unit` a string of at most 16 characters or absent. For the others: `on` boolean (open, motion seen, wet) |
+
+The domain each kind allows, checked on every `state` and in the snapshot: `light` is `light`; `scene` is `scene`; `speaker` is `media_player`; `camera` is `camera`; `lock` is `lock`; `garage` is `cover`; `climate` is `climate`; `vacuum` is `vacuum`; `switch` is `switch` or `input_boolean`; `sensor` is `sensor` or `binary_sensor`; `washer`, `dryer` and `bins` are `binary_sensor`. So `{"id":"lock.front_door","kind":"sensor"}` closes the link: a lock cannot arrive as a sensor with no PIN and no commands. The recorded example is `refused-wrong-kind` in `docs/house-link/v1.json`.
 
 The washer, dryer and bins are picked by the household in the integration's setup, one each at most, instead of the fixed names the REST read needs today. More than one of each in a snapshot is refused (4006).
 
@@ -229,7 +231,7 @@ A camera's picture, and a vacuum's map, is asked for down the link with the `pic
 ```
 
 - The integration reads the camera's current image through Home Assistant's own camera component. It sends no address, no token and no content type.
-- At most 2 MB of picture once decoded (`pictureBytes`), so the frame is at most about 2.8 MB. A larger frame closes the link with 4004.
+- At most 2 MB of picture once decoded (`pictureBytes`), so the frame is at most about 2.8 MB (`pictureFrameBytes`). That larger read limit applies only to the next frame while a `picture` command is waiting on this link (section 12). A larger frame closes the link with 4004.
 - The wall looks at the bytes, not at what anyone says they are, and passes on a JPEG or a PNG. Anything else is 409 "Home Assistant sent no picture." and is not kept.
 - The rest is `docs/house.md`'s, unchanged: who may ask (a wall, a kid, a parent; never a token), `house.cameras` or `house.vacuum` checked on every request before a kept picture is served, kept 10 seconds in memory, one ask for walls that ask at once, never on disk or in a log, `no-store`.
 - A picture asked on a link that then drops is given to nobody.
@@ -262,7 +264,13 @@ A thing the wall stops hearing about (not in a snapshot, or sent `gone`) is mark
 | Commands in flight, wall side | 16 | a 17th change answers 409 "Home Assistant is busy. Try again." |
 | Nesting in a message | 6 levels | close 4006 |
 
-The wall reads each frame with the frame limit set before it reads (the library's read limit), so an oversized frame is never held in memory whole. After a 4004 or 4005 the wall refuses a new link from that token for 60 seconds (answering 429 to the upgrade), so a broken integration cannot spin.
+The wall sets the read limit before it reads each frame (the library's `SetReadLimit`), so an oversized frame is never held in memory whole. Which limit applies:
+
+- **64 KiB** (`frameBytes`) for every frame by default.
+- **1 MiB** (`snapshotBytes`) only for the first frame after `welcome`, which must be the snapshot. Then it goes back to 64 KiB.
+- **About 2.8 MB** (`pictureFrameBytes`, 2 MB of picture as base64 plus the answer around it) only for the next frame while a `picture` command is waiting on this link. Then it goes back to 64 KiB. The wall sends at most one `picture` at a time down a link, so there is never more than one such frame to wait for.
+
+Websocket compression is off: the wall accepts with `CompressionMode: CompressionDisabled`, set explicitly, and the integration does not offer it. So a small compressed frame can never inflate past the limit. After a 4004 or 4005 the wall refuses a new link from that token for 60 seconds (answering 429 to the upgrade), so a broken integration cannot spin.
 
 Limits the integration keeps to on its side: it picks only kinds in section 5, sends a state only when a kept field changed, and coalesces a thing's states to at most one a second.
 
@@ -270,10 +278,20 @@ Limits the integration keeps to on its side: it picks only kinds in section 5, s
 
 The wall holds at most one link.
 
-- A second upgrade while a link is open, healthy and answering pings is refused: the wall accepts the websocket, sends `error` with code `already_linked` and "Another Home Assistant is already linked.", and closes with 4003. It is logged at `warn` with the caller's address, and raises a parents' notice if it happens three times in an hour.
+- A second upgrade while a link is open, healthy and answering pings is refused: the wall accepts the websocket, sends `error` with code `already_linked` and "Another Home Assistant is already linked.", and closes with 4003. It is logged at `warn` without the caller's address, and raises a parents' notice if it happens three times in an hour.
 - The open link is not touched. A second connection cannot take over silently.
 - After a Home Assistant crash the old link is seen as dropped within 40 seconds (a missed pong), and the integration's retry then gets in.
 - At most one Home Assistant link token exists (section 19), so two Home Assistants cannot both hold a valid one.
+
+### The link status in Admin
+
+A stolen token lets its holder report false states and answer commands ok without running them, and with the first link winning, a thief who links during a routine Home Assistant restart shuts the real one out. So a parent can see who is linked. Admin, Home Assistant, the link shows:
+
+- connected or not, and since when (connected since, or down since);
+- the current link's caller address, as the wall sees it (the platform's client address, behind the household's proxy);
+- both versions from `hello`: the integration's and Home Assistant's.
+
+The caller address is shown to a parent only (`CapParent`), never to a wall, a kid or a token. It is held in memory for the open link, and is never written to a log or a table beyond what the request log keeps today, which is not the address. An address that is not the household's Home Assistant is the sign to revoke the token (section 19).
 
 ## 14. Close codes
 
@@ -349,7 +367,7 @@ A new kind of token, for Home Assistant only. Today's service tokens are `read` 
 1. Open the link, `GET /api/v1/house/link`.
 2. Raise a notice, up the link (section 21). Only a `house.` type.
 3. Read the facts a parent ticked: down the link, and `GET /api/v1/house/link/facts` for a household using Home Assistant's built-in REST sensor instead.
-4. Turn Away on, up the link.
+4. Turn Away on, up the link, only when a parent has ticked it (section 21).
 
 ### What refuses it
 
@@ -404,7 +422,7 @@ Never, whatever is ticked: money, People (contacts, dates, details), anything pa
 The wall answers each with `reply`: `{ "type": "reply", "id": "h-7", "ok": true }`, or `ok: false` with `error` (`invalid`, `not_allowed`, `too_many`) and a `message`.
 
 - **Show a notice.** The same fields and rules as `POST /notices` with a write token, narrowed: the type must start `house.`; no `personId`; `title` at most 80 characters; `expiresInSeconds` 10 to 86400. It goes through `kit.Raise` like any notice, so the dock, the faces and the phones agree.
-- **Away on.** Turns Away on as `PUT /away` does, with the log line "Home Assistant turned Away on". Like a parent's, it ends every PIN session on every wall.
+- **Away on, only when a parent ticks it.** Off by default. A parent ticks "Home Assistant may turn Away on" in Admin with a PIN on the write every time, like a fact; unticking needs only a parent. Unticked, `away` with `on: true` is answered `not_allowed`, "A parent has not let Home Assistant turn Away on." Ticked, it turns Away on as `PUT /away` does, with the log line "Home Assistant turned Away on". Like a parent's, it ends every PIN session on every wall, so any Home Assistant user, automation or add-on could do that; that is why it is the parent's choice.
 - **Never Away off.** `away` with `on: false` is answered `not_allowed`, "Only a parent at the wall can end Away." Away off stays a parent's PIN at the wall, or the host command.
 
 ## 22. For the security reader
@@ -426,6 +444,8 @@ Each of these needs a yes. Where the code did not answer it, the design decided,
 13. **Today's revoke does not close an open `GET /events` stream.** The link's revoke does, over the bus. (Found while reading; the link is built to close.)
 14. **Facts that leave.** Nothing by default; a parent ticks each with a PIN every time; read as the bare wall; never a trip; a count for chores, never whose. (Decided: next event never comes from a trip, since trips are never sent to a token today.)
 15. **Away leaves as a fact only when ticked.** Sending whether the house is empty to Home Assistant, and from there perhaps to a cloud, is the parent's choice with a PIN.
-16. **Actions up.** Notices only of `house.` types, no `personId`, 10 a minute. Away on allowed, which also ends every PIN session on every wall; Away off never.
+16. **Actions up.** Notices only of `house.` types, no `personId`, 10 a minute. Away on only when a parent has ticked it with a PIN, off by default, since it ends every PIN session on every wall; Away off never. (Decided by the lead.)
 17. **Bins and laundry** are offered on the REST facts read only, not down the link. (Decided.)
 18. **Several copies** are out of scope; section 17 lists what breaks, including that one-link-at-a-time and revoke are in one process.
+19. **Link status.** Admin shows a parent the current link's caller address, both versions and connected since, to spot an impostor. The address is a parent's only and is never logged beyond what the request log keeps today. (Decided by the lead.)
+20. **Nothing in the URL, no compression, an id bound to its kind.** Any query string refuses the upgrade; read limits are 64 KiB except the snapshot frame and a waited picture frame; compression is off; an id's domain must be its kind's, gone rows included.
