@@ -125,6 +125,7 @@ import type {
   HouseSpeaker,
   HouseThermostat,
   HouseVacuum,
+  HouseVacuumMapChoice,
   HouseVacuumRoomChoice,
   HouseVacuumRooms,
   HouseThing,
@@ -2814,6 +2815,12 @@ export function houseVacuumRoomChoice(
   overrides: Partial<HouseVacuumRoomChoice> = {},
 ): HouseVacuumRoomChoice {
   return { id: 'kitchen', name: 'Kitchen', isCleaned: false, ...overrides };
+}
+
+export function houseVacuumMapChoice(
+  overrides: Partial<HouseVacuumMapChoice> = {},
+): HouseVacuumMapChoice {
+  return { id: 'camera.vacuum', name: 'Vacuum map', isMap: false, ...overrides };
 }
 
 export function houseVacuumRooms(overrides: Partial<HouseVacuumRooms> = {}): HouseVacuumRooms {

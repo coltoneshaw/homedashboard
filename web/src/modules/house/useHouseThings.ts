@@ -47,3 +47,20 @@ export function useSetVacuumRooms() {
     body: { roomIds: given.roomIds },
   }));
 }
+
+/**
+Picks a camera as a vacuum's map.
+*/
+export function usePickVacuumMap() {
+  return useChange('PUT /house/vacuums/{id}/map', (given: { id: string; cameraId: string }) => ({
+    path: { id: given.id },
+    body: { cameraId: given.cameraId },
+  }));
+}
+
+/**
+Takes a vacuum's map away.
+*/
+export function useClearVacuumMap() {
+  return useChange('DELETE /house/vacuums/{id}/map', (id: string) => ({ path: { id } }));
+}

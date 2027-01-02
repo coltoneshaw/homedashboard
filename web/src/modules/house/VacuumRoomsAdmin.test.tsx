@@ -1,7 +1,12 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { houseThing, houseVacuumRoomChoice, houseVacuumRooms } from '@/test/wireFixtures';
+import {
+  houseThing,
+  houseVacuumMapChoice,
+  houseVacuumRoomChoice,
+  houseVacuumRooms,
+} from '@/test/wireFixtures';
 import { renderAdmin } from '@/test/renderUi';
 import { houseModule } from './module';
 
@@ -43,5 +48,37 @@ describe('Admin, vacuum rooms', () => {
     expect(await screen.findByText('It does not clean by room.')).toBeVisible();
     await userEvent.click(screen.getByRole('switch', { name: 'Clean Hall: Robot vacuum' }));
     expect(sent).toEqual([{ id: 'vacuum.robot', body: { roomIds: ['kitchen', 'hall'] } }]);
+  });
+
+  it('picks a camera as the map, and takes it away', async () => {
+    const sent: string[] = [];
+    let now = houseVacuumRooms({ cameras: [houseVacuumMapChoice()] });
+    renderAdmin(houseModule, 'vacuum-rooms', {
+      api: {
+        'GET /house/things': () => ({
+          things: [houseThing({ id: 'vacuum.robot', name: 'Robot vacuum', kind: 'vacuum' })],
+        }),
+        'GET /house/vacuums/{id}/rooms': () => now,
+        'PUT /house/vacuums/{id}/map': ({ body }) => {
+          sent.push(`put ${body.cameraId}`);
+          now = houseVacuumRooms({ cameras: [houseVacuumMapChoice({ isMap: true })] });
+          return now;
+        },
+        'DELETE /house/vacuums/{id}/map': () => {
+          sent.push('delete');
+          now = houseVacuumRooms({ cameras: [houseVacuumMapChoice()] });
+          return now;
+        },
+      },
+    });
+    const map = await screen.findByRole('switch', { name: 'Map: Vacuum map: Robot vacuum' });
+    await userEvent.click(map);
+    await waitFor(() => {
+      expect(screen.getByRole('switch', { name: 'Map: Vacuum map: Robot vacuum' })).toBeChecked();
+    });
+    await userEvent.click(screen.getByRole('switch', { name: 'Map: Vacuum map: Robot vacuum' }));
+    await waitFor(() => {
+      expect(sent).toEqual(['put camera.vacuum', 'delete']);
+    });
   });
 });
