@@ -1,6 +1,6 @@
 # People
 
-People outside the house the family keeps birthdays and anniversaries for: a grandmother, a teacher, a friend. Each is a contact, its own type. A contact is never a person of the household: it is in no household picker, is never given a task, and is not in the people or family tables or types. The module is `internal/contacts`, id `contacts`, shown as People. The dates reach the calendar and Today.
+People outside the house the family keeps birthdays and anniversaries for: a grandmother, a teacher, a friend. Each is a contact, its own type. A contact is never a person of the household: it is in no household picker, is never given a task, and is not in the people or family tables or types. The module is `internal/contacts`, id `contacts`, shown as People. Its screen is the page `/people` (the thing `contacts.page`, open to everyone to start); a contact's own page comes later.
 
 ## A contact
 

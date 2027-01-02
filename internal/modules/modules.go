@@ -400,6 +400,7 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "contacts", Name: "People", About: "The people outside the house the family keeps birthdays and anniversaries for.",
+			Pages:    []Page{{Path: "/people"}},
 			Services: []any{contacts.New(deps.For("contacts"))},
 		},
 		{

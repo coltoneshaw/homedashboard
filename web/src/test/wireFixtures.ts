@@ -65,6 +65,9 @@ import type {
   FitnessStrengthList,
   FitnessWeek,
   Friday,
+  PeopleContact,
+  PeopleDate,
+  PeopleNextDate,
   Goal,
   GoalAmounts,
   GoalAsk,
@@ -3498,4 +3501,25 @@ export function listDetail(overrides: Partial<ListDetail> = {}): ListDetail {
     ...overrides,
     items,
   };
+}
+
+/**
+A birthday on June 12, with no year known.
+*/
+export function peopleDate(overrides: Partial<PeopleDate> = {}): PeopleDate {
+  return { id: 1, kind: 'birthday', month: 6, day: 12, ...overrides };
+}
+
+/**
+A contact's soonest date: a birthday a week away.
+*/
+export function peopleNextDate(overrides: Partial<PeopleNextDate> = {}): PeopleNextDate {
+  return { dateId: 1, kind: 'birthday', date: '2027-01-09', daysAway: 7, ...overrides };
+}
+
+/**
+Grandma Rose, with no dates kept yet.
+*/
+export function peopleContact(overrides: Partial<PeopleContact> = {}): PeopleContact {
+  return { id: 1, name: 'Grandma Rose', isParentsOnly: false, dates: [], ...overrides };
 }
