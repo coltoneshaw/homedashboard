@@ -6,6 +6,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -131,6 +132,44 @@ func TestAnAwayWallHoldsBehindTheProxy(t *testing.T) {
 			apitest.WantStatus(t, resp, http.StatusForbidden)
 			if w.state(t).Since == nil {
 				t.Errorf("away went off for someone who is not a parent")
+			}
+		})
+	}
+}
+
+// TestTheStreamHearsTheProxyPerson: an open stream is who the proxy says,
+// not the screen's PIN session. A proxy kid on a wall where a parent is
+// signed in hears no parents-only event; a proxy parent on the bare wall
+// does.
+func TestTheStreamHearsTheProxyPerson(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name         string
+		user         string
+		parent       bool
+		parentThere  bool
+		hearsParents bool
+	}{
+		{"a proxy kid where a parent is signed in", "fi", false, true, false},
+		{"an unlinked proxy user where a parent is signed in", "stranger", false, true, false},
+		{"a proxy parent on the bare wall", "alex", true, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newAwayWorld(t)
+			linkProxyPeople(t, w)
+			if tc.parentThere {
+				signedInOn(t, w.ts, w.wall, w.jo.ID)
+			}
+			messages := stream(t, proxiedOn(w, w.wall, tc.user, tc.parent), w.ts.URL)
+			if hello := next(t, messages); hello.event != "hello" {
+				t.Fatalf("first message %+v", hello)
+			}
+			w.ts.Bus.Publish(t.Context(), events.Event{Type: "notice.updated", Topics: []string{"notices"}, Parents: true})
+			w.ts.Bus.Publish(t.Context(), events.Event{Type: "notice.raised", Topics: []string{"notices"}})
+			first := next(t, messages)
+			if heard := contains(first.data, "notice.updated"); heard != tc.hearsParents {
+				t.Fatalf("heard the parents-only event: %v, want %v (%+v)", heard, tc.hearsParents, first)
 			}
 		})
 	}

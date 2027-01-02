@@ -373,12 +373,13 @@ func (s *Service) trustedAddr(addr netip.Addr) bool {
 }
 
 // Standing is who an open connection is now. A token or a proxy sign-in is
-// who it was when the connection opened. A screen is whoever is signed in on
-// it at this moment, so a parent who signs out, idles out or is replaced by a
-// kid stops being a parent here, and one who signs in starts. It reads and
-// never touches a session, so asking keeps nobody signed in.
+// who it was when the connection opened, even on an enrolled screen: the
+// proxy says who, not the screen's PIN session. A screen is whoever is
+// signed in on it at this moment, so a parent who signs out, idles out or is
+// replaced by a kid stops being a parent here, and one who signs in starts.
+// It reads and never touches a session, so asking keeps nobody signed in.
 func (s *Service) Standing(ctx context.Context, opened Identity) (Principal, error) {
-	if opened.Device == nil {
+	if opened.Device == nil || (opened.Principal.Kind != KindDevice && opened.Principal.Kind != KindPIN) {
 		return opened.Principal, nil
 	}
 	device, err := s.db.DeviceGet(ctx, opened.Device.ID)
