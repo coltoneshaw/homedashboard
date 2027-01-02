@@ -41,18 +41,41 @@ spec:
               args:
                 - |
                   set -eu
+                  umask 077
                   f=/backup/homedashboard-$(date -u +%Y-%m-%dT%H%M).dump
-                  pg_dump -d "$DATABASE_URL" -Fc -f "$f.part"
+                  pg_dump -Fc -f "$f.part"
                   pg_restore --list "$f.part" > /dev/null
                   mv "$f.part" "$f"
                   ls -l "$f"
                   find /backup -name 'homedashboard-*.dump' -mtime +"$KEEP_DAYS" -print -delete
+              # pg_dump reads the connection from these, so the password
+              # is never in its arguments.
               env:
-                - name: DATABASE_URL
+                - name: PGHOST
                   valueFrom:
                     secretKeyRef:
                       name: homedashboard-db-app
-                      key: uri
+                      key: host
+                - name: PGPORT
+                  valueFrom:
+                    secretKeyRef:
+                      name: homedashboard-db-app
+                      key: port
+                - name: PGDATABASE
+                  valueFrom:
+                    secretKeyRef:
+                      name: homedashboard-db-app
+                      key: dbname
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: homedashboard-db-app
+                      key: username
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: homedashboard-db-app
+                      key: password
                 # How many days of dumps to keep.
                 - name: KEEP_DAYS
                   value: "14"

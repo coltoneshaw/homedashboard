@@ -48,7 +48,7 @@ kubectl -n homedashboard logs job/homedashboard-backup-now      # ls -l of the n
 kubectl -n homedashboard delete job homedashboard-backup-now
 ```
 
-The log ends with `ls -l` of the file, `homedashboard-<date>T<time>.dump`, on the backup volume. Its name is what step 3 copies.
+The log ends with `ls -l` of the file, `homedashboard-<date>T<time>.dump`, on the backup volume. Its mode is `-rw-------`: only the database user reads it. Its name is what step 3 copies.
 
 ### 3. Copy the dump off the cluster
 
@@ -90,7 +90,9 @@ EOF
 kubectl -n homedashboard wait --for=condition=Ready pod/homedashboard-backup-reader --timeout=5m
 kubectl -n homedashboard exec homedashboard-backup-reader -- ls -l /backup
 DUMP=homedashboard-2027-01-01T0330.dump      # the name from the listing
+umask 077
 kubectl -n homedashboard cp homedashboard-backup-reader:/backup/$DUMP ./$DUMP
+ls -l ./$DUMP                                # -rw-------
 kubectl -n homedashboard delete pod homedashboard-backup-reader
 ```
 
@@ -204,7 +206,7 @@ mkdir -p ~/homedashboard-backups && chmod 700 ~/homedashboard-backups
 ```
 
 ```cron
-30 3 * * * cd /path/to/household/folder && f=$HOME/homedashboard-backups/homedashboard-$(date +\%F) && docker compose exec -T db pg_dump -U homedashboard -d homedashboard -Fc > $f.part && docker compose exec -T db pg_restore --list < $f.part > /dev/null && mv $f.part $f.dump
+30 3 * * * umask 077 && cd /path/to/household/folder && f=$HOME/homedashboard-backups/homedashboard-$(date +\%F) && docker compose exec -T db pg_dump -U homedashboard -d homedashboard -Fc > $f.part && docker compose exec -T db pg_restore --list < $f.part > /dev/null && mv $f.part $f.dump
 0 4 * * * find $HOME/homedashboard-backups -name 'homedashboard-*.dump' -mtime +14 -delete
 15 4 * * * rsync -a $HOME/homedashboard-backups/ backup-host:homedashboard-backups/
 ```
@@ -213,7 +215,9 @@ mkdir -p ~/homedashboard-backups && chmod 700 ~/homedashboard-backups
 - `backup-host:homedashboard-backups/` is another machine you can reach with SSH without a password (`ssh backup-host true` must work). For a USB disk or a network share, write its mounted path there instead.
 - The user whose crontab this is must be able to run `docker compose` (in the `docker` group).
 
-The next morning, `ls -l ~/homedashboard-backups` shows the night's dump, and the same on the other machine.
+`umask 077` makes each dump `-rw-------`, and `rsync -a` keeps that mode on the other machine.
+
+The next morning, `ls -l ~/homedashboard-backups` shows the night's dump as `-rw-------`, and the same on the other machine.
 
 ### 3. Restore into a second database, and prove the key opens it
 
