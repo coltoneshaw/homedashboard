@@ -47,18 +47,24 @@ type device struct {
 	// State is a vacuum's: docked, cleaning, paused, returning, idle, error
 	// or unreachable. Nil for any other kind.
 	State *string
+	// CanCleanRooms says a vacuum advertises Home Assistant's clean-area
+	// feature; AskedRooms is the names of the rooms last asked of it, kept
+	// while it cleans or is paused.
+	CanCleanRooms bool
+	AskedRooms    []string
 	// IsGone says Home Assistant stopped saying it.
 	IsGone    bool
 	IsSample  bool
 	UpdatedAt time.Time
 }
 
-const deviceColumns = `entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, changed_gen, range_low, range_high, state, is_gone, is_sample, updated_at`
+const deviceColumns = `entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, changed_gen, range_low, range_high, state, is_gone, is_sample, updated_at, can_clean_rooms, asked_rooms`
 
 func scanDevice(row store.Row) (device, error) {
 	var d device
 	err := row.Scan(&d.Key, &d.Kind, &d.Name, &d.RoomKey, &d.RoomName, &d.IsOn, &d.Level, &d.Inside,
-		&d.Track, &d.Artist, &d.NeedsPin, &d.ChangedGen, &d.Low, &d.High, &d.State, &d.IsGone, &d.IsSample, &d.UpdatedAt)
+		&d.Track, &d.Artist, &d.NeedsPin, &d.ChangedGen, &d.Low, &d.High, &d.State, &d.IsGone, &d.IsSample, &d.UpdatedAt,
+		&d.CanCleanRooms, &d.AskedRooms)
 	return d, err
 }
 
@@ -90,14 +96,18 @@ type change struct {
 	IsOn  *bool
 	Level *int
 	State *string
+	// SetsAsked replaces a vacuum's asked rooms with Asked: nil clears them.
+	SetsAsked bool
+	Asked     []string
 }
 
 // applyChange keeps a change that reached Home Assistant, and stamps the row
 // with gen so a sync that began reading earlier does not put it back.
 func applyChange(ctx context.Context, q store.Querier, key string, c change, gen int64, at time.Time) (device, error) {
 	return store.QueryOne(ctx, q, "keep a house change", scanDevice, `
-UPDATE house_devices SET is_on = COALESCE($2, is_on), level = COALESCE($3, level), state = COALESCE($6, state), changed_gen = $4, updated_at = $5
-WHERE entity_key = $1 AND NOT is_gone RETURNING `+deviceColumns, key, c.IsOn, c.Level, gen, at, c.State)
+UPDATE house_devices SET is_on = COALESCE($2, is_on), level = COALESCE($3, level), state = COALESCE($6, state),
+    asked_rooms = CASE WHEN $7 THEN $8::text[] ELSE asked_rooms END, changed_gen = $4, updated_at = $5
+WHERE entity_key = $1 AND NOT is_gone RETURNING `+deviceColumns, key, c.IsOn, c.Level, gen, at, c.State, c.SetsAsked, c.Asked)
 }
 
 // setNeedsPin keeps a parent's choice of whether a thing asks for the PIN.
@@ -135,7 +145,10 @@ func holdsOnlySample(ctx context.Context, q store.Querier) (bool, error) {
 
 // deleteSample takes away the seeded rows, before the first real ones land.
 func deleteSample(ctx context.Context, q store.Querier) error {
-	return store.Exec(ctx, q, "delete the seeded house rows", `DELETE FROM house_devices WHERE is_sample`)
+	if err := store.Exec(ctx, q, "delete the seeded house rows", `DELETE FROM house_devices WHERE is_sample`); err != nil {
+		return err
+	}
+	return store.Exec(ctx, q, "delete the seeded house areas", `DELETE FROM house_areas WHERE is_sample`)
 }
 
 // putSynced writes what Home Assistant said of a device. A parent's choice
@@ -144,21 +157,25 @@ func deleteSample(ctx context.Context, q store.Querier) error {
 // It says whether the row changed.
 func putSynced(ctx context.Context, q store.Querier, d *device, gen int64) (bool, error) {
 	n, err := store.ExecCount(ctx, q, "keep a device from Home Assistant", `
-INSERT INTO house_devices (entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, range_low, range_high, state, is_gone, is_sample, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $16, FALSE, FALSE, $14)
+INSERT INTO house_devices (entity_key, kind, name, room_key, room_name, is_on, level, inside, track, artist, needs_pin, range_low, range_high, state, can_clean_rooms, is_gone, is_sample, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $16, $17, FALSE, FALSE, $14)
 ON CONFLICT (entity_key) DO UPDATE SET
     kind = EXCLUDED.kind, name = EXCLUDED.name, room_key = EXCLUDED.room_key, room_name = EXCLUDED.room_name,
     is_on = EXCLUDED.is_on, level = EXCLUDED.level, inside = EXCLUDED.inside, track = EXCLUDED.track,
     artist = EXCLUDED.artist, range_low = EXCLUDED.range_low, range_high = EXCLUDED.range_high, state = EXCLUDED.state,
+    can_clean_rooms = EXCLUDED.can_clean_rooms,
+    asked_rooms = CASE WHEN EXCLUDED.state IN ('cleaning', 'paused') THEN house_devices.asked_rooms END,
     is_gone = FALSE, is_sample = FALSE, updated_at = EXCLUDED.updated_at
 WHERE house_devices.changed_gen <= $15 AND (house_devices.kind, house_devices.name, house_devices.room_key, house_devices.room_name,
     house_devices.is_on, house_devices.level, house_devices.inside, house_devices.track, house_devices.artist,
-    house_devices.range_low, house_devices.range_high, house_devices.state, house_devices.is_gone)
+    house_devices.range_low, house_devices.range_high, house_devices.state, house_devices.can_clean_rooms,
+    house_devices.asked_rooms, house_devices.is_gone)
     IS DISTINCT FROM (EXCLUDED.kind, EXCLUDED.name, EXCLUDED.room_key, EXCLUDED.room_name,
     EXCLUDED.is_on, EXCLUDED.level, EXCLUDED.inside, EXCLUDED.track, EXCLUDED.artist,
-    EXCLUDED.range_low, EXCLUDED.range_high, EXCLUDED.state, FALSE)`,
+    EXCLUDED.range_low, EXCLUDED.range_high, EXCLUDED.state, EXCLUDED.can_clean_rooms,
+    CASE WHEN EXCLUDED.state IN ('cleaning', 'paused') THEN house_devices.asked_rooms END, FALSE)`,
 		d.Key, d.Kind, d.Name, d.RoomKey, d.RoomName, d.IsOn, d.Level, d.Inside, d.Track, d.Artist, d.NeedsPin, d.Low, d.High,
-		d.UpdatedAt, gen, d.State)
+		d.UpdatedAt, gen, d.State, d.CanCleanRooms)
 	return n > 0, err
 }
 
@@ -179,9 +196,9 @@ func holdsDevices(ctx context.Context, q store.Querier) (bool, error) {
 func insertSample(ctx context.Context, q store.Querier, d *device) error {
 	return store.Exec(ctx, q, "keep a seeded house device", `
 INSERT INTO house_devices (`+deviceColumns+`)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $16, FALSE, TRUE, $15)`,
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $16, FALSE, TRUE, $15, $17, NULL)`,
 		d.Key, d.Kind, d.Name, d.RoomKey, d.RoomName, d.IsOn, d.Level, d.Inside, d.Track, d.Artist, d.NeedsPin, d.ChangedGen,
-		d.Low, d.High, d.UpdatedAt, d.State)
+		d.Low, d.High, d.UpdatedAt, d.State, d.CanCleanRooms)
 }
 
 // listSettable is every thing a parent chooses the PIN for, the ones Home
@@ -190,4 +207,87 @@ func listSettable(ctx context.Context, q store.Querier) ([]device, error) {
 	return store.QueryAll(ctx, q, "list the house things with a PIN choice", scanDevice,
 		`SELECT `+deviceColumns+` FROM house_devices WHERE kind = ANY($1) ORDER BY kind, name, entity_key`,
 		[]string{kindLight, kindScene, kindSpeaker, kindLock, kindGarage, kindClimate, kindVacuum})
+}
+
+// area is one of Home Assistant's areas, by its own id. Home Assistant
+// stopping naming it marks it gone; it is never deleted by a read.
+type area struct {
+	Key       string
+	Name      string
+	IsGone    bool
+	IsSample  bool
+	UpdatedAt time.Time
+}
+
+const areaColumns = `area_key, name, is_gone, is_sample, updated_at`
+
+func scanArea(row store.Row) (area, error) {
+	var a area
+	err := row.Scan(&a.Key, &a.Name, &a.IsGone, &a.IsSample, &a.UpdatedAt)
+	return a, err
+}
+
+// putAreas writes the areas Home Assistant named, bringing back any that were
+// gone, and hides the ones it did not name. It says how many rows changed.
+func putAreas(ctx context.Context, q store.Querier, keys, names []string, at time.Time) (int, error) {
+	put, err := store.ExecCount(ctx, q, "keep the areas from Home Assistant", `
+INSERT INTO house_areas (area_key, name, is_gone, is_sample, updated_at)
+SELECT k, n, FALSE, FALSE, $3 FROM unnest($1::text[], $2::text[]) AS a (k, n)
+ON CONFLICT (area_key) DO UPDATE SET name = EXCLUDED.name, is_gone = FALSE, is_sample = FALSE, updated_at = EXCLUDED.updated_at
+WHERE (house_areas.name, house_areas.is_gone, house_areas.is_sample) IS DISTINCT FROM (EXCLUDED.name, FALSE, FALSE)`, keys, names, at)
+	if err != nil {
+		return 0, err
+	}
+	gone, err := store.ExecCount(ctx, q, "hide the areas Home Assistant dropped", `
+UPDATE house_areas SET is_gone = TRUE, updated_at = $2 WHERE NOT is_gone AND NOT is_sample AND area_key <> ALL($1::text[])`, keys, at)
+	return put + gone, err
+}
+
+// insertSampleArea writes one seeded area.
+func insertSampleArea(ctx context.Context, q store.Querier, a *area) error {
+	return store.Exec(ctx, q, "keep a seeded house area", `
+INSERT INTO house_areas (`+areaColumns+`) VALUES ($1, $2, FALSE, TRUE, $3)`, a.Key, a.Name, a.UpdatedAt)
+}
+
+// listAreas is every area Home Assistant names now, by name.
+func listAreas(ctx context.Context, q store.Querier) ([]area, error) {
+	return store.QueryAll(ctx, q, "list the house areas", scanArea,
+		`SELECT `+areaColumns+` FROM house_areas WHERE NOT is_gone ORDER BY name, area_key`)
+}
+
+// tick is a parent's tick: an area a vacuum offers to clean.
+type tick struct {
+	VacuumKey string
+	AreaKey   string
+	// Name is the area's, for the reads that join it.
+	Name string
+}
+
+func scanTick(row store.Row) (tick, error) {
+	var t tick
+	err := row.Scan(&t.VacuumKey, &t.AreaKey, &t.Name)
+	return t, err
+}
+
+// listTicks is every tick on an area Home Assistant names now, by vacuum and
+// the area's name. A tick on a gone area is kept and not listed.
+func listTicks(ctx context.Context, q store.Querier) ([]tick, error) {
+	return store.QueryAll(ctx, q, "list the vacuum rooms", scanTick, `
+SELECT t.vacuum_key, t.area_key, a.name FROM house_vacuum_rooms t JOIN house_areas a ON a.area_key = t.area_key
+WHERE NOT a.is_gone ORDER BY t.vacuum_key, a.name, t.area_key`)
+}
+
+// setTicks makes the ticks on a vacuum among the areas named now exactly
+// keys. A tick on an area Home Assistant does not name now is left alone.
+func setTicks(ctx context.Context, q store.Querier, vacuum string, keys []string) error {
+	err := store.Exec(ctx, q, "clear the vacuum rooms", `
+DELETE FROM house_vacuum_rooms t USING house_areas a
+WHERE t.vacuum_key = $1 AND a.area_key = t.area_key AND NOT a.is_gone AND t.area_key <> ALL($2::text[])`, vacuum, keys)
+	if err != nil {
+		return err
+	}
+	return store.Exec(ctx, q, "tick the vacuum rooms", `
+INSERT INTO house_vacuum_rooms (vacuum_key, area_key)
+SELECT $1, a.area_key FROM house_areas a WHERE NOT a.is_gone AND a.area_key = ANY($2::text[])
+ON CONFLICT (vacuum_key, area_key) DO NOTHING`, vacuum, keys)
 }

@@ -7520,6 +7520,15 @@
             "minimum": 0,
             "type": "integer"
           },
+          "cleaningRooms": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "id": {
             "maxLength": 120,
             "minLength": 3,
@@ -7530,6 +7539,15 @@
           },
           "needsPin": {
             "type": "boolean"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/HouseVacuumRoom"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "state": {
             "enum": [
@@ -7549,6 +7567,111 @@
           "name",
           "state",
           "needsPin"
+        ],
+        "type": "object"
+      },
+      "HouseVacuumClean": {
+        "additionalProperties": false,
+        "properties": {
+          "roomIds": {
+            "description": "Each an id from the vacuum's rooms.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ],
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "roomIds"
+        ],
+        "type": "object"
+      },
+      "HouseVacuumRoom": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "HouseVacuumRoomChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "isCleaned": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isCleaned"
+        ],
+        "type": "object"
+      },
+      "HouseVacuumRooms": {
+        "additionalProperties": false,
+        "properties": {
+          "canCleanRooms": {
+            "type": "boolean"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/HouseVacuumRoomChoice"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "canCleanRooms",
+          "rooms"
+        ],
+        "type": "object"
+      },
+      "HouseVacuumRoomsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "roomIds": {
+            "description": "Ids of areas from GET, none to offer no rooms.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": [
+              "array",
+              "null"
+            ],
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "roomIds"
         ],
         "type": "object"
       },
@@ -22579,6 +22702,206 @@
           }
         ],
         "summary": "Choose whether a thing asks for the PIN",
+        "tags": [
+          "House"
+        ],
+        "x-event": "house.changed",
+        "x-module": "house",
+        "x-topics": [
+          "house"
+        ]
+      }
+    },
+    "/house/vacuums/{id}/clean": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nAnswers the house as the GET does. Goes to Home Assistant first and changes what the screens read only when it took: 409 when Home Assistant is not set up, did not answer or turned the token away, with nothing changed. 403 `parent_needed` when the thing is marked `needsPin` and no parent's PIN stands behind the write (a parent signed in at an enrolled screen, or a parent's PIN in X-Parent-Pin). 404 for a thing that is not in the house. Every room is one of the vacuum's `rooms`, and anything else is refused with 409 and nothing sent. 409 too when Home Assistant cannot match the rooms to the vacuum's own map. Its state is read from Home Assistant right after, and `cleaningRooms` is what was asked until it stops cleaning.",
+        "operationId": "clean-house-vacuum",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseVacuumClean"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/House"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Clean some rooms with a vacuum",
+        "tags": [
+          "House"
+        ],
+        "x-event": "house.changed",
+        "x-module": "house",
+        "x-topics": [
+          "house"
+        ]
+      }
+    },
+    "/house/vacuums/{id}/rooms": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEvery area of the house, and whether the vacuum cleans it. A parent only. 404 for a thing that is not a vacuum.",
+        "operationId": "get-house-vacuum-rooms",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseVacuumRooms"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Read which rooms a vacuum cleans",
+        "tags": [
+          "House"
+        ],
+        "x-module": "house"
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the rooms the vacuum cleans among the areas Home Assistant has now, and answers as the GET does. A room in an area Home Assistant has taken away stays chosen and is back when the area is. A parent only. 409 when the vacuum cannot clean rooms and some are sent, or a room is not an area of the house. 404 for a thing that is not a vacuum.",
+        "operationId": "set-house-vacuum-rooms",
+        "parameters": [
+          {
+            "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Home Assistant's name for it, such as light.kitchen_ceiling.",
+              "maxLength": 120,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseVacuumRoomsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseVacuumRooms"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Choose which rooms a vacuum cleans",
         "tags": [
           "House"
         ],

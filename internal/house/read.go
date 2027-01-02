@@ -42,7 +42,11 @@ func (s *Service) house(ctx context.Context) (*houseOutput, error) {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	shown := slices.DeleteFunc(slices.Clone(things), func(d device) bool { return !sight.Can(true, partOf(d.Kind), thingAll) })
-	h := houseOf(shown)
+	ticks, err := listTicks(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	h := houseOf(shown, ticks)
 	states, err := kit.IntegrationStates(ctx, s.deps)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
@@ -54,8 +58,9 @@ func (s *Service) house(ctx context.Context) (*houseOutput, error) {
 	return &houseOutput{Body: h}, nil
 }
 
-// houseOf is the house the screens draw, from its devices.
-func houseOf(things []device) wire.House {
+// houseOf is the house the screens draw, from its devices and the rooms a
+// parent ticked for each vacuum.
+func houseOf(things []device, ticks []tick) wire.House {
 	h := wire.House{
 		Lights: []wire.HouseLight{}, Scenes: []wire.HouseScene{}, Speakers: []wire.HouseSpeaker{}, Cameras: []wire.HouseCamera{}, Vacuums: []wire.HouseVacuum{},
 		Signals: wire.HouseSignals{Doors: []wire.HouseDoor{}},
@@ -80,7 +85,7 @@ func houseOf(things []device) wire.House {
 		case kindCamera:
 			h.Cameras = append(h.Cameras, wire.HouseCamera{ID: d.Key, Name: d.Name})
 		case kindVacuum:
-			h.Vacuums = append(h.Vacuums, wire.HouseVacuum{ID: d.Key, Name: d.Name, State: deref(d.State), BatteryPercent: d.Level, NeedsPin: d.NeedsPin})
+			h.Vacuums = append(h.Vacuums, vacuumOf(d, ticks))
 		case kindLock:
 			h.Signals.Doors = append(h.Signals.Doors, wire.HouseDoor{ID: d.Key, Name: d.Name, IsLocked: d.IsOn, NeedsPin: d.NeedsPin})
 		case kindGarage:
@@ -126,4 +131,21 @@ func derefInt(n *int) int {
 		return 0
 	}
 	return *n
+}
+
+// vacuumOf is a vacuum as the screens draw it: its rooms only when it cleans
+// rooms, and the rooms last asked only while it cleans or is paused.
+func vacuumOf(d *device, ticks []tick) wire.HouseVacuum {
+	v := wire.HouseVacuum{ID: d.Key, Name: d.Name, State: deref(d.State), BatteryPercent: d.Level, NeedsPin: d.NeedsPin}
+	if d.CanCleanRooms {
+		for _, t := range ticks {
+			if t.VacuumKey == d.Key {
+				v.Rooms = append(v.Rooms, wire.HouseVacuumRoom{ID: t.AreaKey, Name: t.Name})
+			}
+		}
+	}
+	if v.State == "cleaning" || v.State == "paused" {
+		v.CleaningRooms = d.AskedRooms
+	}
+	return v
 }

@@ -52,11 +52,49 @@ type HouseVacuum struct {
 	// BatteryPercent is left out when Home Assistant gives none.
 	BatteryPercent *int `json:"batteryPercent,omitempty" minimum:"0" maximum:"100"`
 	NeedsPin       bool `json:"needsPin"`
+	// Rooms is what it offers to clean: the areas a parent ticked, by name.
+	// Left out when it cannot clean rooms or none is ticked.
+	Rooms []HouseVacuumRoom `json:"rooms,omitempty"`
+	// CleaningRooms is the names of the rooms last asked of it, while it
+	// cleans or is paused. It is what was asked, not what it did.
+	CleaningRooms []string `json:"cleaningRooms,omitempty"`
+}
+
+// HouseVacuumRoom is an area of the house a vacuum offers to clean.
+type HouseVacuumRoom struct {
+	ID   string `json:"id" minLength:"1" maxLength:"120"`
+	Name string `json:"name"`
 }
 
 // HouseVacuumRun starts a vacuum, pauses it or sends it home.
 type HouseVacuumRun struct {
 	Action string `json:"action" enum:"start,pause,home" tstype:"'start' | 'pause' | 'home'"`
+}
+
+// HouseVacuumClean sends a vacuum to clean some of its rooms.
+type HouseVacuumClean struct {
+	RoomIDs []string `json:"roomIds" minItems:"1" maxItems:"50" uniqueItems:"true" doc:"Each an id from the vacuum's rooms."`
+}
+
+// HouseVacuumRooms is every area of the house, with whether a vacuum offers
+// to clean it, for Admin.
+type HouseVacuumRooms struct {
+	// CanCleanRooms says the vacuum tells Home Assistant it cleans areas.
+	CanCleanRooms bool                    `json:"canCleanRooms"`
+	Rooms         []HouseVacuumRoomChoice `json:"rooms"`
+}
+
+// HouseVacuumRoomChoice is one area and whether the vacuum cleans it.
+type HouseVacuumRoomChoice struct {
+	ID        string `json:"id" minLength:"1" maxLength:"120"`
+	Name      string `json:"name"`
+	IsCleaned bool   `json:"isCleaned"`
+}
+
+// HouseVacuumRoomsInput is the areas a vacuum offers to clean: every one
+// Home Assistant names now that is not listed stops being offered.
+type HouseVacuumRoomsInput struct {
+	RoomIDs []string `json:"roomIds" maxItems:"50" uniqueItems:"true" doc:"Ids of areas from GET, none to offer no rooms."`
 }
 
 // HouseDoor is a door lock.

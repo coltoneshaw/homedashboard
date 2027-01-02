@@ -16,6 +16,14 @@ func init() {
 			VALUES ('light.round_trip', 'light', 'Round trip', 'kitchen', 'Kitchen', TRUE, FALSE, $1)`, foundationAt)
 		foundationExec(ctx, t, db, `UPDATE house_hub SET changes = 3, synced_at = $1`, foundationAt)
 	})
+	registerRoundTrip("141_house_vacuum_rooms", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO house_devices (entity_key, kind, name, is_on, needs_pin, state, can_clean_rooms, asked_rooms, updated_at)
+			VALUES ('vacuum.round_trip', 'vacuum', 'Robot vacuum', TRUE, FALSE, 'cleaning', TRUE, ARRAY['Kitchen'], $1)`, foundationAt)
+		foundationExec(ctx, t, db, `INSERT INTO house_areas (area_key, name, updated_at) VALUES ('kitchen', 'Kitchen', $1)`, foundationAt)
+		foundationExec(ctx, t, db, `INSERT INTO house_vacuum_rooms (vacuum_key, area_key) VALUES ('vacuum.round_trip', 'kitchen')`)
+	})
 }
 
 func TestHouseSchemaRefusesBadRows(t *testing.T) {

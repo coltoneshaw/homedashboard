@@ -26,9 +26,21 @@ The three sensors are helpers a household makes with those names. Nothing else i
 
 ## A change
 
-`PUT /house/lights/{id}`, `/rooms/{id}/lights`, `/speakers/{id}`, `/doors/{id}`, `/garage`, `/thermostat`, `POST /house/scenes/{id}/run` and `POST /house/vacuums/{id}/run` go to Home Assistant first. The copy changes only when it took; when it did not the answer is 409 ("Home Assistant did not answer.", "Home Assistant is not set up yet.", "Home Assistant turned the token away.") and nothing changes. A scene changes what Home Assistant says, so the house is read again straight after it. A vacuum's `action` is `start`, `pause` or `home` (`vacuum.start`, `vacuum.pause`, `vacuum.return_to_base`), sent in any state; its state is read again straight after, as a scene's is.
+`PUT /house/lights/{id}`, `/rooms/{id}/lights`, `/speakers/{id}`, `/doors/{id}`, `/garage`, `/thermostat`, `POST /house/scenes/{id}/run` `POST /house/vacuums/{id}/run` and `/clean` go to Home Assistant first. The copy changes only when it took; when it did not the answer is 409 ("Home Assistant did not answer.", "Home Assistant is not set up yet.", "Home Assistant turned the token away.") and nothing changes. A scene changes what Home Assistant says, so the house is read again straight after it. A vacuum's `action` is `start`, `pause` or `home` (`vacuum.start`, `vacuum.pause`, `vacuum.return_to_base`), sent in any state; its state is read again straight after, as a scene's is.
 
 A sync that began reading before a change reached Home Assistant must not put the old value back. Every change that took is numbered in `house_hub.changes` inside the transaction that keeps it, and stamps its row; a sync notes the number before it reads and skips any row stamped after.
+
+## A vacuum's rooms
+
+The one template that names the areas also sends every area of the house with its Home Assistant id, lights or not; they are kept in `house_areas`. An area Home Assistant stops naming is marked gone, not deleted. A vacuum can clean rooms when its `supported_features` has the clean-area bit (16384, `VacuumEntityFeature.CLEAN_AREA` in Home Assistant's `vacuum/const.py`).
+
+A parent ticks the rooms it offers: `GET /house/vacuums/{id}/rooms` lists every present area with `isCleaned` and the vacuum's `canCleanRooms`, and `PUT /house/vacuums/{id}/rooms { roomIds }` sets the ticks (a parent only; an id that is not a present area is refused, and so is any room for a vacuum that cannot clean rooms). The ticks are a parent's alone: a read of Home Assistant never deletes or changes one. An area missing from a read drops out of the offer and comes back with its tick when Home Assistant names it again. A `PUT` leaves the ticks on gone areas as they were.
+
+`GET /house` sends a vacuum's ticked rooms as `rooms`, absent when it cannot clean rooms or none is ticked. `POST /house/vacuums/{id}/clean { roomIds }` takes at least one ticked room and refuses anything else with one 409 sentence. It is one `vacuum.clean_area` call with `cleaning_area_id` the list of area ids, Home Assistant first, and otherwise works as the run route: `needsPin`, the `house.vacuum` part, the kid lock, the log line by name ("Sent Robot vacuum to clean Kitchen and Hall") and the read straight after. `cleaningRooms` is the names last asked, kept while the vacuum is cleaning or paused and dropped otherwise; start and home clear it, pause keeps it. It is what was asked, not proof of what is cleaned.
+
+Home Assistant raises a `ServiceValidationError` when the vacuum's segments are not matched to areas (`area_mapping_not_configured`, `areas_not_mapped`); over REST that arrives as a 400. The client does not pass the body on, so the server reads any 400 from `clean_area` as that error and answers "Match the vacuum's rooms to areas in Home Assistant first." With `areas_not_mapped` Home Assistant has already sent the matched rooms before it raises, so the vacuum may have started on some of them.
+
+The stand-in sends areas with ids, one vacuum that can clean rooms, and answers `clean_area` with a 400 for an area its vacuum has no matched room for. A test can add a second vacuum that cannot clean rooms (`homeassistant.WithSpareVacuum`); the default house has only Robot vacuum.
 
 ## Which changes ask for a parent's PIN
 
@@ -86,8 +98,8 @@ The notice names the door or camera and nothing else: never an address, a token 
 
 ## The log
 
-Every change is a line in Admin's Logs (`kit.Record`), by name and never by address: the light, room, scene, speaker, door, garage, heat or vacuum that was changed, who did it (the person, or the wall), and a change Home Assistant did not take, as refused. Every `needsPin` change is there too, with the thing's name and what it was set to. Locking or unlocking a door, opening or closing the garage, running a scene, setting the heat and starting, pausing or sending home a vacuum also say so in the log of whoever did it (`kit.Logs`). The house is for the whole family, so that line carries no `Thing`: there is no rule that hides it.
+Every change is a line in Admin's Logs (`kit.Record`), by name and never by address: the light, room, scene, speaker, door, garage, heat or vacuum that was changed, who did it (the person, or the wall), and a change Home Assistant did not take, as refused. Every `needsPin` change is there too, with the thing's name and what it was set to. Locking or unlocking a door, opening or closing the garage, running a scene, setting the heat and starting, pausing, sending home or sending a vacuum to clean rooms also say so in the log of whoever did it (`kit.Logs`). The house is for the whole family, so that line carries no `Thing`: there is no rule that hides it.
 
 ## Seed
 
-`make seed` writes the sample house (`sample.go`) as rows marked `is_sample`. They act like any other rows. The seeded scenes that only set lights and sound do not ask for a PIN, so a seeded house is usable by a kid; Bedtime, which locks up, does. The seeded vacuum is named Robot vacuum, docked, its battery on a sensor. The first real sync deletes the seeded rows before it writes its own.
+`make seed` writes the sample house (`sample.go`) as rows marked `is_sample`. They act like any other rows. The seeded scenes that only set lights and sound do not ask for a PIN, so a seeded house is usable by a kid; Bedtime, which locks up, does. The seeded vacuum is named Robot vacuum, docked, its battery on a sensor; it can clean rooms, and Kitchen, Hall and Living room are ticked. The first real sync deletes the seeded rows before it writes its own.

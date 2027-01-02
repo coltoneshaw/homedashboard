@@ -1,6 +1,7 @@
 package house
 
 import (
+	"maps"
 	"slices"
 	"time"
 )
@@ -111,6 +112,8 @@ func SampleStates() []Entity {
 		}
 		out = append(out, named(lk.id, state, lk.name))
 	}
+	vacuum := named(sampleVacuum, "docked", "Robot vacuum")
+	vacuum.Attrs.Features = sampleVacuumFeatures
 	garage := named("cover.garage_door", "open", "Garage door")
 	garage.Attrs.DeviceClass = "garage"
 	heat, inside, low, high := 70.0, 68.0, 50.0, 90.0
@@ -121,7 +124,7 @@ func SampleStates() []Entity {
 		named("binary_sensor.washer_waiting", "on", "Washer waiting"),
 		named("binary_sensor.dryer_running", "off", "Dryer running"),
 		named("binary_sensor.bins_out", "off", "Bins out"),
-		named(sampleVacuum, "docked", "Robot vacuum"))
+		vacuum)
 	return out
 }
 
@@ -140,9 +143,39 @@ func SampleAreas() map[string]string {
 	return areas
 }
 
-// sampleVacuum is the one sample vacuum. Like a newer vacuum it has no
-// battery_level attribute: its battery is a sensor of its device.
-const sampleVacuum = "vacuum.robot_vacuum"
+// sampleVacuum is the sample vacuum that cleans rooms. Like a newer vacuum
+// it has no battery_level attribute: its battery is a sensor of its device.
+const (
+	sampleVacuum = "vacuum.robot_vacuum"
+	// sampleVacuumFeatures is what it says it does: start, pause, stop,
+	// return home, state and clean area.
+	sampleVacuumFeatures = WholeCleanFeatures + CleanAreaFeature
+)
+
+// WholeCleanFeatures is the supported_features of a vacuum that cleans only
+// the whole house: start, pause, stop, return home and state, from
+// VacuumEntityFeature in Home Assistant's const.py.
+const WholeCleanFeatures = 8192 + 4 + 8 + 16 + 4096
+
+// sampleRooms is every area of the sample house by Home Assistant's id for
+// it: the rooms of the lights and speakers, and a laundry room with neither.
+var sampleRooms = map[string]string{
+	"kitchen": "Kitchen", "living_room": "Living room", "dining_room": "Dining room", "hall": "Hall",
+	"boys_room": "Boys' room", "playroom": "Playroom", "main_bedroom": "Main bedroom", "laundry_room": "Laundry room",
+}
+
+// SampleRooms is every area of the sample house by its id, as Home
+// Assistant's template says it.
+func SampleRooms() map[string]string { return maps.Clone(sampleRooms) }
+
+// SampleMatchedRooms is the areas the sample vacuum has matched to its own
+// map: the stand-in refuses to clean any other, as Home Assistant does.
+func SampleMatchedRooms() []string {
+	return []string{"kitchen", "living_room", "dining_room", "hall", "playroom", "laundry_room"}
+}
+
+// sampleTicks is the rooms the seed ticks for the sample vacuum.
+var sampleTicks = []string{"kitchen", "hall", "living_room"}
 
 // SampleBatteries is the battery sensor's state of each sample vacuum, as
 // Home Assistant's template says it.
@@ -152,12 +185,22 @@ func SampleBatteries() map[string]string {
 
 // sampleDevices is the sample house as the rows a sync would write.
 func sampleDevices(at time.Time) []device {
-	out := devicesOf(SampleStates(), names{areas: SampleAreas(), batteries: SampleBatteries()}, at)
+	out := devicesOf(SampleStates(), names{areas: SampleAreas(), batteries: SampleBatteries(), rooms: SampleRooms()}, at)
 	for i := range out {
 		out[i].IsSample = true
 		if out[i].Kind == kindScene {
 			out[i].NeedsPin = slices.Contains(sampleScenesAsking, out[i].Key)
 		}
+	}
+	return out
+}
+
+// sampleAreas is the sample house's areas as the rows a sync would write.
+func sampleAreas(at time.Time) []area {
+	keys, names := areasOf(sampleRooms)
+	out := make([]area, len(keys))
+	for i := range keys {
+		out[i] = area{Key: keys[i], Name: names[i], IsSample: true, UpdatedAt: at}
 	}
 	return out
 }

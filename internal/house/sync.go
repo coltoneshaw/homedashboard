@@ -3,7 +3,9 @@ package house
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -101,6 +103,12 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 			return err
 		}
 		changed += gone
+		keys, names := areasOf(said.rooms)
+		areas, err := putAreas(ctx, tx, keys, names, now)
+		if err != nil {
+			return err
+		}
+		changed += areas
 		return markSynced(ctx, tx, now)
 	})
 	if err != nil {
@@ -198,10 +206,31 @@ func deviceOf(e *Entity, said names, at time.Time) (device, bool) {
 		state := vacuumState(e.State)
 		d.Kind, d.State, d.IsOn = kindVacuum, &state, state == "cleaning"
 		d.Level = batteryOf(e, said.batteries[e.ID])
+		d.CanCleanRooms = e.Attrs.Features&CleanAreaFeature != 0
 	default:
 		return device{}, false
 	}
 	return d, true
+}
+
+// CleanAreaFeature is the flag in a vacuum's supported_features that says it
+// cleans areas: VacuumEntityFeature.CLEAN_AREA in Home Assistant's
+// homeassistant/components/vacuum/const.py. Its service is vacuum.clean_area.
+const CleanAreaFeature = 16384
+
+// areasOf is the areas among what the template named, each with a name and
+// an id fit to keep, in the order of their ids. Never nil, so an empty read
+// hides every area rather than none.
+func areasOf(rooms map[string]string) (keys, names []string) {
+	keys, names = []string{}, []string{}
+	for _, id := range slices.Sorted(maps.Keys(rooms)) {
+		name := plainText(rooms[id], nameMax)
+		if name == "" || id == "" || !textOK(id) || len(id) > 120 {
+			continue
+		}
+		keys, names = append(keys, id), append(names, name)
+	}
+	return keys, names
 }
 
 // vacuumState is a vacuum's state in the module's words. Home Assistant's
