@@ -38,7 +38,9 @@ sso:
 
 # More settings for the app, added to its ConfigMap as they are. README.md at
 # the repository's top lists them. Never a secret here.
-extraConfig: {}
+extraConfig:
+  PIN_IDLE_TIMEOUT: 5m
+  PIN_MAX_AGE: 30m
 
 replicas: 1
 

@@ -13,8 +13,6 @@ data:
   {{- with .Values.trustedProxies }}
   AUTH_TRUSTED_PROXIES: {{ join "," . | quote }}
   {{- end }}
-  PIN_IDLE_TIMEOUT: 5m
-  PIN_MAX_AGE: 30m
   {{- range $k, $v := .Values.extraConfig }}
   {{ $k }}: {{ $v | toString | quote }}
   {{- end }}

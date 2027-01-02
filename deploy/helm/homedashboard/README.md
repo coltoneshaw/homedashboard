@@ -37,7 +37,7 @@ helm install homedashboard deploy/helm/homedashboard -n homedashboard -f my-valu
 | `trustedProxies` | `[]` | `AUTH_TRUSTED_PROXIES`: the ingress controller pods' network. Without it every screen looks like one address to the wrong-code limits. |
 | `secrets.integrations` | required | The Secret with `INTEGRATIONS_SEAL_KEY`. |
 | `secrets.sso`, `sso.enabled` | `""`, `false` | The Secret with `AUTH_SSO_PROXY_SECRET`; SSO also needs `trustedProxies`. |
-| `extraConfig` | `{}` | More app settings, added to the ConfigMap. Never a secret. |
+| `extraConfig` | the PIN timeouts | More app settings, added to the ConfigMap. Never a secret. A setting the chart sets itself is refused. |
 | `ingress.kind` | `Ingress` | `Ingress`, or `IngressRoute` for Traefik's own kind. `ingress.enabled: false` for none. |
 | `ingress.className` | `""` | `ingressClassName`. Empty: the cluster default. |
 | `ingress.tlsSecret` | `""` | A TLS Secret. Empty: the controller's default certificate. |

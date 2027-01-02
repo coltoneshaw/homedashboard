@@ -47,7 +47,7 @@
     "extraConfig": {
       "type": "object",
       "description": "More app settings for the ConfigMap. Never a secret.",
-      "propertyNames": {"pattern": "^[A-Z][A-Z0-9_]*$", "not": {"enum": ["DATABASE_URL", "INTEGRATIONS_SEAL_KEY", "AUTH_SSO_PROXY_SECRET", "PUBLIC_URL", "AUTH_TRUSTED_PROXIES", "AUTH_SSO_ENABLED"]}},
+      "propertyNames": {"pattern": "^[A-Z][A-Z0-9_]*$", "not": {"enum": ["DATABASE_URL", "INTEGRATIONS_SEAL_KEY", "AUTH_SSO_PROXY_SECRET", "PUBLIC_URL", "AUTH_TRUSTED_PROXIES", "AUTH_SSO_ENABLED", "COOKIE_SECURE", "LOG_FORMAT", "LISTEN_ADDR", "MIGRATE_ON_START", "DRAIN_DELAY"]}},
       "additionalProperties": {"type": ["string", "number", "boolean"]}
     },
     "replicas": {"type": "integer", "minimum": 1},
