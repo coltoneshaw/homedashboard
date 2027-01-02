@@ -92,17 +92,17 @@ export function GuestsDialog({
                   key={choice.id}
                   kind={isComing ? 'soft' : 'quiet'}
                   size="lg"
-                  justify="space-between"
+                  justify="flex-start"
                   fullWidth
                   aria-pressed={isComing}
                   leftSection={<PersonAvatar name={choice.name} size="sm" />}
-                  rightSection={isComing ? <Icon of={IconCheck} tone="active" /> : null}
                   onClick={() => {
                     if (isComing) remove.mutate({ id: project.id, contactId: choice.id });
                     else add.mutate({ id: project.id, contactId: choice.id });
                   }}
                 >
                   {choice.name}
+                  {isComing && <Icon of={IconCheck} tone="active" />}
                 </Button>
               );
             })}
