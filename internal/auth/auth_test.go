@@ -242,6 +242,70 @@ func TestResolveEachCredential(t *testing.T) {
 		})
 	}
 
+	// The proxy says who; the screen it signs in on rides along, so the
+	// screen's kid lock and away mode still hold.
+	carried := []struct {
+		name   string
+		req    auth.Request
+		device int64
+	}{
+		{"on an enrolled screen", auth.Request{RemoteAddr: proxyAddr, Header: sso(kidSubject, ""), DeviceToken: f.deviceToken, PinToken: pinToken}, f.device.ID},
+		{"with no cookie", auth.Request{RemoteAddr: proxyAddr, Header: sso(kidSubject, "")}, 0},
+		{"with an unknown cookie", auth.Request{RemoteAddr: proxyAddr, Header: sso(kidSubject, ""), DeviceToken: "hdd_nope"}, 0},
+	}
+	for _, tt := range carried {
+		t.Run("the proxy carries the screen "+tt.name, func(t *testing.T) {
+			id := f.resolve(t, tt.req)
+			var got int64
+			if id.Device != nil {
+				got = id.Device.ID
+			}
+			if got != tt.device || id.PinSession != nil {
+				t.Fatalf("device %d, session %v; want device %d and no session", got, id.PinSession, tt.device)
+			}
+		})
+	}
+
+	// An open stream stands as the proxy's person whatever screen it is on:
+	// never as the screen, nor as the parent whose PIN session is live there.
+	_, hallCode, err := f.svc.DeviceAdd(ctx, store.DeviceParams{Name: "Hall", Kind: "wall"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, bareToken, err := f.svc.EnrollDevice(ctx, hallCode, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	standing := []struct {
+		name string
+		req  auth.Request
+		want auth.Principal
+	}{
+		{
+			"a proxy kid where a parent is signed in",
+			auth.Request{RemoteAddr: proxyAddr, Header: sso(kidSubject, ""), DeviceToken: f.deviceToken},
+			auth.Principal{Kind: auth.KindSSO, PersonID: f.fi.ID, Role: auth.RoleKid},
+		},
+		{
+			"a proxy user linked to nobody where a parent is signed in",
+			auth.Request{RemoteAddr: proxyAddr, Header: sso("stranger", ""), DeviceToken: f.deviceToken},
+			auth.Principal{Kind: auth.KindSSO, Role: auth.RoleKid},
+		},
+		{
+			"a proxy parent on a bare screen",
+			auth.Request{RemoteAddr: proxyAddr, Header: sso(subject, ""), DeviceToken: bareToken},
+			auth.Principal{Kind: auth.KindSSO, PersonID: f.alex.ID, Role: auth.RoleParent},
+		},
+	}
+	for _, tt := range standing {
+		t.Run("the stream stands as "+tt.name, func(t *testing.T) {
+			got, err := f.svc.Standing(t.Context(), f.resolve(t, tt.req))
+			if err != nil || got != tt.want {
+				t.Fatalf("got %+v, %v; want %+v", got, err, tt.want)
+			}
+		})
+	}
+
 	// A bad bearer token is an error, and never falls through to the cookies
 	// that came with it.
 	for _, header := range []string{"Bearer hds_nope", "Bearer ", "Bearer " + f.deviceToken} {

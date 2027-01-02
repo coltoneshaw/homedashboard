@@ -179,9 +179,9 @@ type startPinSessionInput struct {
 
 func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) (*sessionOutput, error) {
 	id := auth.IdentityFrom(ctx)
-	if id.Device == nil {
-		// Signed in through the proxy, or a service token: there is no
-		// device for a PIN session to sit on.
+	if id.Device == nil || id.Principal.Kind == auth.KindSSO {
+		// Signed in through the proxy, or a service token: the proxy says
+		// who, even on an enrolled screen, so a PIN session has no place.
 		return nil, kit.Fail(ctx, s.log, kit.Forbidden("A PIN only works on an enrolled screen."))
 	}
 
@@ -241,9 +241,9 @@ type startFaceSessionInput struct {
 
 func (s *Server) startFaceSession(ctx context.Context, in *startFaceSessionInput) (*sessionOutput, error) {
 	id := auth.IdentityFrom(ctx)
-	if id.Device == nil {
-		// Signed in through the proxy, or a service token: there is no
-		// screen whose face was tapped.
+	if id.Device == nil || id.Principal.Kind == auth.KindSSO {
+		// Signed in through the proxy, or a service token: the proxy says
+		// who, even on an enrolled screen.
 		return nil, kit.Fail(ctx, s.log, kit.Forbidden("A face only works on an enrolled screen."))
 	}
 
@@ -278,9 +278,9 @@ type lockedSessionOutput struct {
 
 func (s *Server) putScreenLock(ctx context.Context, in *screenLockInput) (*lockedSessionOutput, error) {
 	id := auth.IdentityFrom(ctx)
-	if id.Device == nil {
-		// A parent on a laptop through the proxy, or a service token: there
-		// is no screen here to lock.
+	if id.Device == nil || id.Principal.Kind == auth.KindSSO {
+		// A parent through the proxy, or a service token: only a parent
+		// signed in on the screen itself locks it.
 		return nil, kit.Fail(ctx, s.log, home.Refused{Msg: "Only an enrolled screen can be locked."})
 	}
 	device, err := s.db.DeviceSetLocked(ctx, id.Device.ID, in.Body.IsLocked)
