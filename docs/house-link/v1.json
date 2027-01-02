@@ -12,7 +12,7 @@
         "type": "welcome",
         "protocol": 1,
         "wall": "0.25.0",
-        "limits": { "frameBytes": 65536, "snapshotBytes": 1048576, "pictureBytes": 2097152, "things": 500, "areas": 200, "statesPerSecond": 20, "statesBurst": 100 },
+        "limits": { "frameBytes": 65536, "snapshotBytes": 1048576, "pictureBytes": 2097152, "pictureFrameBytes": 2800300, "things": 500, "areas": 200, "statesPerSecond": 20, "statesBurst": 100 },
         "deadlineSeconds": 10,
         "heartbeatSeconds": 30
       }
@@ -24,6 +24,22 @@
     "error-second-link": {
       "direction": "down",
       "message": { "type": "error", "code": "already_linked", "message": "Another Home Assistant is already linked." }
+    },
+    "error-revoked": {
+      "direction": "down",
+      "message": { "type": "error", "code": "revoked", "message": "This link's token was revoked. Link Home Assistant again." }
+    },
+    "error-too-big": {
+      "direction": "down",
+      "message": { "type": "error", "code": "too_big", "message": "A snapshot holds at most 500 things." }
+    },
+    "error-too-fast": {
+      "direction": "down",
+      "message": { "type": "error", "code": "too_fast", "message": "States came faster than 20 a second." }
+    },
+    "error-not-protocol": {
+      "direction": "down",
+      "message": { "type": "error", "code": "not_protocol", "message": "A thing's kind does not match its id." }
     },
     "snapshot": {
       "direction": "up",
