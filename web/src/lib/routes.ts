@@ -106,6 +106,8 @@ import type {
   Health,
   House,
   HouseGarageInput,
+  HouseLinkTokenMade,
+  HouseLinkTokenState,
   HouseLockInput,
   HouseOnOff,
   HouseSpeakerInput,
@@ -380,6 +382,9 @@ export interface Routes {
   'PUT /house/doors/{id}': { path: { id: string }; body: HouseLockInput; response: House };
   'PUT /house/garage': { body: HouseGarageInput; response: House };
   'PUT /house/lights/{id}': { path: { id: string }; body: HouseOnOff; response: House };
+  'DELETE /house/link/token': { response: void };
+  'GET /house/link/token': { response: HouseLinkTokenState };
+  'POST /house/link/token': { response: HouseLinkTokenMade };
   'PUT /house/rooms/{id}/lights': { path: { id: string }; body: HouseOnOff; response: House };
   'POST /house/scenes/{id}/run': { path: { id: string }; response: House };
   'PUT /house/speakers/{id}': { path: { id: string }; body: HouseSpeakerInput; response: House };
@@ -661,6 +666,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /house/doors/{id}': ['house'],
   'PUT /house/garage': ['house'],
   'PUT /house/lights/{id}': ['house'],
+  'DELETE /house/link/token': ['tokens'],
+  'POST /house/link/token': ['tokens'],
   'PUT /house/rooms/{id}/lights': ['house'],
   'POST /house/scenes/{id}/run': ['house'],
   'PUT /house/speakers/{id}': ['house'],

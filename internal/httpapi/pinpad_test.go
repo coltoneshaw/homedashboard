@@ -538,6 +538,7 @@ var pinSides = map[string]kit.PINAsk{
 	"set-person-pin":           kit.EveryTime,
 	"clear-person-pin":         kit.EveryTime,
 	"create-api-token":         kit.EveryTime,
+	"make-house-link-token":    kit.EveryTime,
 	"say-yes-to-movie-film":    kit.SessionOrPIN,
 	"say-no-to-movie-film":     kit.SessionOrPIN,
 	"retry-movie-film":         kit.SessionOrPIN,

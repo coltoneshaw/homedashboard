@@ -413,3 +413,18 @@ func (s *Service) PinReset(ctx context.Context, name, pin string) (store.Person,
 	}
 	return person, nil
 }
+
+// HouseLinkTokenMake makes the Home Assistant link token and returns it with
+// its secret, which is shown once; only its hash is stored. A live one is
+// revoked in the same step, and replaced says so.
+func (s *Service) HouseLinkTokenMake(ctx context.Context, createdBy *int64) (t store.HouseLinkToken, secret string, replaced bool, err error) {
+	secret, err = NewServiceToken()
+	if err != nil {
+		return store.HouseLinkToken{}, "", false, err
+	}
+	t, replaced, err = s.db.HouseLinkTokenReplace(ctx, HashToken(secret), createdBy)
+	if err != nil {
+		return store.HouseLinkToken{}, "", false, fmt.Errorf("auth: make house link token: %w", err)
+	}
+	return t, secret, replaced, nil
+}

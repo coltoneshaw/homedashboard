@@ -54,6 +54,9 @@ Each operation names one capability:
 | `auth.CapPublic` | anyone |
 | `auth.CapWall` | an enrolled device, a signed-in person, or a service token (a write needs its write scope) |
 | `auth.CapParent` | a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope |
+| `auth.CapHomeAssistant` | the Home Assistant link token alone (scope `homeassistant`) |
+
+**The Home Assistant link token** (`docs/house-link.md` section 19) reaches only the operations on `homeAssistantRoutes` (`internal/httpapi/houselinkgate.go`), by exact method and path: `GET /house/link` and `GET /house/link/facts`. Every other operation, a public one included, answers it 403 "This is not for a Home Assistant token.", and `CapWall` and `CapParent` never admit it. A parent reads it with `GET /house/link/token` (when it was made, by whom, when last used; never the token), makes it with `POST /house/link/token` (a PIN every time; the token is in the answer once and only its hash is kept; a new one revokes the old) and revokes it with `DELETE /house/link/token`. Both writes tell `token.revoked` on `tokens`, and both go in Admin's log without the token or its hash. `POST /tokens` refuses the scope, and `GET /tokens` and `DELETE /tokens/{id}` do not see it.
 
 Reading what the wall shows is `CapWall`. Changing how the household is set up is `CapParent`. Something a child does at the wall (ticking a chore) is `CapWall`.
 
@@ -150,7 +153,7 @@ Without one of them a bare screen or a kid gets the 403 with `type` `parent_need
 | Side | Operations |
 |---|---|
 | a session or a PIN (`kit.NeedsPIN()`, `kit.RequirePIN(ctx)`) | `set-integration-secret`, `clear-integration-secret`, `set-integration` when it changes an `Address` field or sends a key, and a parent's yes or no on a film (`say-yes-to-movie-film`, `say-no-to-movie-film`) |
-| a PIN every time (`kit.NeedsPIN(kit.EveryTime)`) | `set-person-pin`, `clear-person-pin`, `create-api-token`, and `subscribe-push` when the person is a parent |
+| a PIN every time (`kit.NeedsPIN(kit.EveryTime)`) | `set-person-pin`, `clear-person-pin`, `create-api-token`, `make-house-link-token`, and `subscribe-push` when the person is a parent |
 
 `TestEveryPINWriteIsOnADeclaredSide` (`internal/httpapi/pinpad_test.go`) holds every `kit.NeedsPIN` and `kit.RequirePIN` to the side it declares, so a new one has to choose. The first PIN of a household is never stuck behind this: first-boot setup takes it on its own public route, a parent with a PIN types theirs to set another's, and the household sign-in is not asked. A parent's PIN is still theirs alone to change (`auth.MayChangeCredentials`), as before.
 

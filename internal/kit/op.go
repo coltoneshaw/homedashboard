@@ -83,22 +83,27 @@ func Op(id, method, path, summary, tag string, need auth.Cap, opts ...func(*huma
 		Tags:        []string{tag},
 		Metadata:    map[string]any{capKey: need},
 	}
-	if need != auth.CapPublic {
-		// Any one of these is enough. What each may do once in is the
-		// capability's business, written in the description below.
-		o.Security = []map[string][]string{{schemeDevice: {}}, {schemeSSO: {}}, {schemeService: {}}}
-	}
+	// Any one of the schemes is enough. What each may do once in is the
+	// capability's business, written in the description.
+	anyone := []map[string][]string{{schemeDevice: {}}, {schemeSSO: {}}, {schemeService: {}}}
 	switch need {
 	case auth.CapPublic:
 		o.Description = "Open to anyone."
 	case auth.CapWall:
+		o.Security = anyone
 		o.Description = "Needs an enrolled device, a signed-in person or a service token."
 		if method != http.MethodGet {
 			o.Description += " A service token needs the write scope."
 		}
 	case auth.CapParent:
+		o.Security = anyone
 		o.Description = "Needs a parent: a parent's PIN, a parent signed in through the proxy, " +
 			"or a service token with the admin scope."
+	case auth.CapHomeAssistant:
+		o.Security = []map[string][]string{{schemeService: {}}}
+		o.Description = "Needs the Home Assistant link token, and nothing else opens it."
+	default:
+		o.Security = anyone
 	}
 	for _, opt := range opts {
 		opt(&o)
