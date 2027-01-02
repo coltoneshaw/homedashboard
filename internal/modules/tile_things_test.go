@@ -19,6 +19,7 @@ var namesNothingHidden = map[string]string{
 	"chores.person":    "a person's jobs are open to the family: chores.race.<id> hides only stars in the race",
 	"me.person":        "the people are open to the family, and the person's own board gates who opens it",
 	"calendar.day":     "its people only filter the family's calendar, which the calendar's own feeds gate",
+	"house.vacuum":     "its number only counts the vacuums GET /house sends, which leaves out each one the reader may not see",
 	"basics.note":      "its words are typed on the tile and name nothing",
 	"basics.countdown": "its day and words are typed on the tile and name nothing",
 	"money.accounts":   "its shown refs only filter the accounts, and GET /money/accounts leaves out each one the reader may not see",
