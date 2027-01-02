@@ -9,8 +9,13 @@ import {
   useShouldShowParentButtons,
   WidgetTile,
 } from '@/shared/board';
-import { Dialog, Notice, PersonAvatar, Text } from '@/shared/ds';
+import { Dialog, fitToScreen, Notice, PersonAvatar, Text } from '@/shared/ds';
 import type { ComingSettings } from './coming';
+
+/**
+The tile's main line: names as big as the tile's one line of words can be.
+*/
+const mainLine = { fontSize: fitToScreen(44, 0.5) };
 
 /**
 The most guests the tile names; the rest are "+N more".
@@ -50,12 +55,14 @@ export function ComingTile({ settings }: WidgetProperties<ComingSettings>) {
               <Group gap="md" wrap="wrap" align="center">
                 {named.map((guest) => (
                   <Group key={guest.contactId} gap="xs" wrap="nowrap">
-                    <PersonAvatar name={guest.name} size="lg" />
-                    <Text size="xl">{guest.name}</Text>
+                    <PersonAvatar name={guest.name} size="xl" />
+                    <Text kind="strong" style={mainLine}>
+                      {guest.name}
+                    </Text>
                   </Group>
                 ))}
                 {guests.length > named.length && (
-                  <Text tone="quiet" size="xl">
+                  <Text tone="quiet" style={mainLine}>
                     +{guests.length - named.length} more
                   </Text>
                 )}
@@ -99,8 +106,10 @@ export function ComingPreview() {
     <Group gap="md" p="md" wrap="nowrap">
       {['Ana', 'Ben', 'Cy'].map((name) => (
         <Group key={name} gap="xs" wrap="nowrap">
-          <PersonAvatar name={name} size="lg" />
-          <Text size="xl">{name}</Text>
+          <PersonAvatar name={name} size="xl" />
+          <Text kind="strong" style={mainLine}>
+            {name}
+          </Text>
         </Group>
       ))}
     </Group>
