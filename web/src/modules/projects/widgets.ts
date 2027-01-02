@@ -13,4 +13,6 @@ export const comingWidget = defineWidget({
   parse: parseComing,
   Preview: ComingPreview,
   Component: ComingTile,
+  // What the server sends when there are no projects.
+  emptyState: { 'GET /projects': () => ({ projects: [] }) },
 });
