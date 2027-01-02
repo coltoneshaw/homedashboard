@@ -1,11 +1,13 @@
 package push
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/webpush"
@@ -59,4 +61,28 @@ func (s *Service) opens(row *store.PushSealed) bool {
 		}
 	}
 	return true
+}
+
+// SealCheck opens every kept subscription's address and keys with the
+// runtime's seal key and counts the rows that open. It only reads, and
+// sends nothing.
+func SealCheck(ctx context.Context, db *store.DB, rt *outside.Runtime) (kit.SealCount, error) {
+	count := kit.SealCount{Table: "push_subscriptions"}
+	if !rt.CanSeal() {
+		return count, fmt.Errorf("push: seal check: no %s: %w", outside.SealKeyEnv, outside.ErrNotConfigured)
+	}
+	rows, err := db.PushSealedAll(ctx)
+	if err != nil {
+		return count, fmt.Errorf("push: seal check: %w", err)
+	}
+	for n := range rows {
+		_, endpointErr := rt.Open(whose("endpoint", rows[n].DeviceID), rows[n].EndpointSealed)
+		_, keysErr := rt.Open(whose("keys", rows[n].DeviceID), rows[n].KeysSealed)
+		if endpointErr != nil || keysErr != nil {
+			count.Failed++
+			continue
+		}
+		count.Opened++
+	}
+	return count, nil
 }

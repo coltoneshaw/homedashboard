@@ -36,7 +36,8 @@ const Usage = `  homedashboard seed [--reset --database <name>] [--theme everyda
   homedashboard device add <name> [--kind wall|browser]
   homedashboard parent add <name> [--pin 1234]
   homedashboard pin reset <name> [--pin 1234]
-  homedashboard away off`
+  homedashboard away off
+  homedashboard seal check`
 
 // said is an error that is a sentence for the owner, printed as it stands.
 type said string
@@ -52,7 +53,7 @@ func Handles(args []string) bool {
 		return false
 	}
 	switch args[0] {
-	case "seed", "device", "parent", "pin", "away":
+	case "seed", "device", "parent", "pin", "away", "seal":
 		return true
 	default:
 		return false
@@ -66,6 +67,9 @@ func (c CLI) Run(ctx context.Context, args []string) error {
 	positional, flags, err := splitArgs(args)
 	if err != nil {
 		return err
+	}
+	if len(positional) == 2 && positional[0] == "seal" && positional[1] == "check" {
+		return c.sealCheckFromEnv(ctx, flags)
 	}
 	if !known(positional) {
 		return fmt.Errorf("%w:\n%s", errUsage, Usage)
