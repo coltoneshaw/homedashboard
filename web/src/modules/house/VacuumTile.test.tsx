@@ -17,7 +17,7 @@ describe('VacuumTile', () => {
     draw({
       'GET /house': () => house({ vacuums: [now] }),
       'POST /house/vacuums/{id}/run': (call) => {
-        asked = { id: call.path.id, body: call.body };
+        asked = { id: call.path['id'], body: call.body };
         now = houseVacuum({ state: 'cleaning' });
         return house({ vacuums: [now] });
       },
