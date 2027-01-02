@@ -3461,6 +3461,11 @@ export interface HouseLight {
    * NeedsPin says changing it takes a parent's PIN. A parent chooses.
    */
   needsPin: boolean;
+  /**
+   * IsUnreachable says Home Assistant cannot reach it just now; what else
+   * it says is its last known or nothing.
+   */
+  isUnreachable?: boolean;
 }
 /**
  * HouseScene is one tap that sets the house. The server cannot know what a
@@ -3485,6 +3490,11 @@ export interface HouseSpeaker {
   artist?: string;
   volume: number /* int */;
   needsPin: boolean;
+  /**
+   * IsUnreachable says Home Assistant cannot reach it just now; what else
+   * it says is its last known or nothing.
+   */
+  isUnreachable?: boolean;
 }
 /**
  * HouseCamera is a camera. The list carries no picture and no address: the
@@ -3595,6 +3605,11 @@ export interface HouseDoor {
   name: string;
   isLocked: boolean;
   needsPin: boolean;
+  /**
+   * IsUnreachable says Home Assistant cannot reach it just now; what else
+   * it says is its last known or nothing.
+   */
+  isUnreachable?: boolean;
 }
 /**
  * HouseGarage is the garage door.
@@ -3603,6 +3618,11 @@ export interface HouseGarage {
   id: string;
   isOpen: boolean;
   needsPin: boolean;
+  /**
+   * IsUnreachable says Home Assistant cannot reach it just now; what else
+   * it says is its last known or nothing.
+   */
+  isUnreachable?: boolean;
 }
 /**
  * HouseThermostat is the heating: what it is inside and where it is set.
@@ -3614,6 +3634,11 @@ export interface HouseThermostat {
   min: number /* int */;
   max: number /* int */;
   needsPin: boolean;
+  /**
+   * IsUnreachable says Home Assistant cannot reach it just now; what else
+   * it says is its last known or nothing.
+   */
+  isUnreachable?: boolean;
 }
 /**
  * HouseLaundry is the washer and the dryer, read and never changed here.

@@ -1,6 +1,7 @@
 package house
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -169,5 +170,101 @@ func TestARoomsAddress(t *testing.T) {
 		if got := roomKey(in); got != want {
 			t.Errorf("roomKey(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestEachEntityIsReadOnItsOwn(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		raw     string
+		skipped bool
+		check   func(Entity) bool
+	}{
+		{
+			"a plain one", `{"entity_id":"light.a","state":"on","attributes":{"friendly_name":"Kitchen"}}`, false,
+			func(e Entity) bool { return e.Attrs.Name == "Kitchen" },
+		},
+		{"no attributes", `{"entity_id":"light.a","state":"on"}`, false, nil},
+		{
+			"a number in words is read", `{"entity_id":"climate.a","state":"heat","attributes":{"temperature":" 70.5 "}}`, false,
+			func(e Entity) bool { return e.Attrs.Target != nil && *e.Attrs.Target == 70.5 },
+		},
+		{
+			"a null number is none", `{"entity_id":"vacuum.a","state":"docked","attributes":{"battery_level":null}}`, false,
+			func(e Entity) bool { return e.Attrs.Battery == nil },
+		},
+		{
+			"a word where a number goes is left out", `{"entity_id":"media_player.a","state":"on","attributes":{"volume_level":"loud"}}`, false,
+			func(e Entity) bool { return e.Attrs.Volume == nil },
+		},
+		{
+			"a number where a word goes is left out", `{"entity_id":"light.a","state":"on","attributes":{"friendly_name":5,"device_class":true}}`, false,
+			func(e Entity) bool { return e.Attrs.Name == "" && e.Attrs.DeviceClass == "" },
+		},
+		{
+			"features in words are none", `{"entity_id":"vacuum.a","state":"docked","attributes":{"supported_features":"all"}}`, false,
+			func(e Entity) bool { return e.Attrs.Features == 0 },
+		},
+		{
+			"features with a fraction are none", `{"entity_id":"vacuum.a","state":"docked","attributes":{"supported_features":1.5}}`, false,
+			func(e Entity) bool { return e.Attrs.Features == 0 },
+		},
+		{
+			"features are read", `{"entity_id":"vacuum.a","state":"docked","attributes":{"supported_features":16384}}`, false,
+			func(e Entity) bool { return e.Attrs.Features == CleanAreaFeature },
+		},
+		{"an id that is a number", `{"entity_id":3,"state":"on"}`, true, nil},
+		{"no id", `{"state":"on"}`, true, nil},
+		{"a state that is an object", `{"entity_id":"light.a","state":{}}`, true, nil},
+		{"attributes that are a list", `{"entity_id":"light.a","state":"on","attributes":[1]}`, true, nil},
+		{"not an object", `[]`, true, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, skipped := readStates([]json.RawMessage{json.RawMessage(tc.raw)})
+			if (skipped == 1) != tc.skipped || len(got)+skipped != 1 {
+				t.Fatalf("skipped %d, read %d", skipped, len(got))
+			}
+			if tc.check != nil && !tc.check(got[0]) {
+				t.Errorf("read as %+v", got[0])
+			}
+		})
+	}
+}
+
+func TestWhatHomeAssistantCannotReachIsUnreachable(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		id, state, class string
+		want             string
+	}{
+		{"light.a", "unavailable", "", stateUnreachable},
+		{"light.a", "unknown", "", stateUnreachable},
+		{"light.a", "off", "", ""},
+		{"media_player.a", "unavailable", "", stateUnreachable},
+		{"lock.a", "unknown", "", stateUnreachable},
+		{"cover.a", "unavailable", "garage", stateUnreachable},
+		{"climate.a", "unavailable", "", stateUnreachable},
+		{"scene.a", "unknown", "", ""},
+		{"camera.a", "unavailable", "", ""},
+		{"vacuum.a", "unavailable", "", stateUnreachable},
+	} {
+		t.Run(tc.id+" "+tc.state, func(t *testing.T) {
+			t.Parallel()
+			e := Entity{ID: tc.id, State: tc.state}
+			e.Attrs.DeviceClass = tc.class
+			d, ok := deviceOf(&e, names{}, at)
+			if !ok {
+				t.Fatal("left out")
+			}
+			if got := deref(d.State); got != tc.want {
+				t.Errorf("state %q, want %q", got, tc.want)
+			}
+			if d.IsOn {
+				t.Error("an unreachable thing is on")
+			}
+		})
 	}
 }

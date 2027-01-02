@@ -8,6 +8,17 @@ Home Assistant. `home_assistant` is an integration (`docs/integrations.md`): the
 
 `hub.go` is the one file that knows Home Assistant's REST API. A different way in is a different `hub`.
 
+### Reading a large or odd house
+
+- The states answer is asked for as a large one (the client's 32 MB and 90 seconds, not 4 MB and 10 seconds), so a big install is read whole.
+- Each entity is read on its own. One that cannot be read at all (an id that is not text, attributes that are not an object) is skipped and counted: the run's line in Admin's Logs says how many of how many were skipped. It is never named, and no body, id or address is in a log or an error.
+- An attribute of the wrong type is left out, not the entity: a number sent as a word ("70") is read as the number, any other word where a number goes is no number, and a number where a text goes is no text. A speaker whose volume is a word shows volume 0; a thing whose name is not text shows its id.
+- What a change answers back is not read, so one odd entity in it cannot turn a change that took into a failure.
+
+### Unreachable
+
+A light, speaker, door, the garage or the heating that Home Assistant says is `unavailable` or `unknown` is kept as unreachable (`state` in `house_devices`), not as off, stopped or unlocked, and `GET /house` sends it with `isUnreachable: true` (left out otherwise). It is not counted in the lights left on. A thermostat that cannot be reached often comes with no numbers; it is kept with none, its target and inside sent as 0, in the 50 to 90 range. The next read that reaches it clears the mark, and so does a change Home Assistant took. Scenes, cameras and the laundry and bins sensors have no such mark; a vacuum says it in its own state.
+
 | Home Assistant says | The house keeps |
 |---|---|
 | `light.*` | a light, in the room of its area ("Other" without one) |

@@ -76,6 +76,7 @@ func houseOf(things []device, ticks []tick, m mapPicks) wire.House {
 		case kindLight:
 			h.Lights = append(h.Lights, wire.HouseLight{
 				ID: d.Key, Name: d.Name, Room: deref(d.RoomName), RoomID: deref(d.RoomKey), IsOn: d.IsOn, NeedsPin: d.NeedsPin,
+				IsUnreachable: lost(d),
 			})
 			if d.IsOn {
 				h.Signals.LightsLeftOn++
@@ -85,7 +86,7 @@ func houseOf(things []device, ticks []tick, m mapPicks) wire.House {
 		case kindSpeaker:
 			h.Speakers = append(h.Speakers, wire.HouseSpeaker{
 				ID: d.Key, Name: d.Name, Room: deref(d.RoomName), IsPlaying: d.IsOn, Track: deref(d.Track), Artist: deref(d.Artist),
-				Volume: derefInt(d.Level), NeedsPin: d.NeedsPin,
+				Volume: derefInt(d.Level), NeedsPin: d.NeedsPin, IsUnreachable: lost(d),
 			})
 		case kindCamera:
 			if m.isMap(d.Key) {
@@ -95,10 +96,10 @@ func houseOf(things []device, ticks []tick, m mapPicks) wire.House {
 		case kindVacuum:
 			h.Vacuums = append(h.Vacuums, vacuumOf(d, ticks, m))
 		case kindLock:
-			h.Signals.Doors = append(h.Signals.Doors, wire.HouseDoor{ID: d.Key, Name: d.Name, IsLocked: d.IsOn, NeedsPin: d.NeedsPin})
+			h.Signals.Doors = append(h.Signals.Doors, wire.HouseDoor{ID: d.Key, Name: d.Name, IsLocked: d.IsOn, NeedsPin: d.NeedsPin, IsUnreachable: lost(d)})
 		case kindGarage:
 			if h.Signals.Garage == nil {
-				h.Signals.Garage = &wire.HouseGarage{ID: d.Key, IsOpen: d.IsOn, NeedsPin: d.NeedsPin}
+				h.Signals.Garage = &wire.HouseGarage{ID: d.Key, IsOpen: d.IsOn, NeedsPin: d.NeedsPin, IsUnreachable: lost(d)}
 			}
 		case kindWasher:
 			laundry(&h).IsWasherWaiting = d.IsOn
@@ -111,12 +112,17 @@ func houseOf(things []device, ticks []tick, m mapPicks) wire.House {
 			if h.Signals.Thermostat == nil {
 				h.Signals.Thermostat = &wire.HouseThermostat{
 					ID: d.Key, Current: derefInt(d.Inside), Target: derefInt(d.Level), Min: derefInt(d.Low), Max: derefInt(d.High),
-					NeedsPin: d.NeedsPin,
+					NeedsPin: d.NeedsPin, IsUnreachable: lost(d),
 				}
 			}
 		}
 	}
 	return h
+}
+
+// lost says Home Assistant cannot reach a thing that is not a vacuum.
+func lost(d *device) bool {
+	return d.Kind != kindVacuum && d.State != nil && *d.State == stateUnreachable
 }
 
 // laundry is the house's laundry, made when its first sensor is read.

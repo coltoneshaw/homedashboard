@@ -12,6 +12,9 @@ type HouseLight struct {
 	IsOn   bool   `json:"isOn"`
 	// NeedsPin says changing it takes a parent's PIN. A parent chooses.
 	NeedsPin bool `json:"needsPin"`
+	// IsUnreachable says Home Assistant cannot reach it just now; what else
+	// it says is its last known or nothing.
+	IsUnreachable bool `json:"isUnreachable,omitempty"`
 }
 
 // HouseScene is one tap that sets the house. The server cannot know what a
@@ -34,6 +37,9 @@ type HouseSpeaker struct {
 	Artist    string `json:"artist,omitempty"`
 	Volume    int    `json:"volume" minimum:"0" maximum:"100"`
 	NeedsPin  bool   `json:"needsPin"`
+	// IsUnreachable says Home Assistant cannot reach it just now; what else
+	// it says is its last known or nothing.
+	IsUnreachable bool `json:"isUnreachable,omitempty"`
 }
 
 // HouseCamera is a camera. The list carries no picture and no address: the
@@ -121,6 +127,9 @@ type HouseDoor struct {
 	Name     string `json:"name"`
 	IsLocked bool   `json:"isLocked"`
 	NeedsPin bool   `json:"needsPin"`
+	// IsUnreachable says Home Assistant cannot reach it just now; what else
+	// it says is its last known or nothing.
+	IsUnreachable bool `json:"isUnreachable,omitempty"`
 }
 
 // HouseGarage is the garage door.
@@ -128,6 +137,9 @@ type HouseGarage struct {
 	ID       string `json:"id" minLength:"3" maxLength:"120"`
 	IsOpen   bool   `json:"isOpen"`
 	NeedsPin bool   `json:"needsPin"`
+	// IsUnreachable says Home Assistant cannot reach it just now; what else
+	// it says is its last known or nothing.
+	IsUnreachable bool `json:"isUnreachable,omitempty"`
 }
 
 // HouseThermostat is the heating: what it is inside and where it is set.
@@ -138,6 +150,9 @@ type HouseThermostat struct {
 	Min      int    `json:"min" doc:"The lowest it may be set to."`
 	Max      int    `json:"max" doc:"The highest it may be set to."`
 	NeedsPin bool   `json:"needsPin"`
+	// IsUnreachable says Home Assistant cannot reach it just now; what else
+	// it says is its last known or nothing.
+	IsUnreachable bool `json:"isUnreachable,omitempty"`
 }
 
 // HouseLaundry is the washer and the dryer, read and never changed here.
